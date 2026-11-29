@@ -39,13 +39,15 @@ Backup: Startseite → **Backup herunterladen**.
 
 ## Offline / iPhone
 
-1. App einmal **online** öffnen, einloggen und **Sync** tippen (lädt die App in den Offline-Cache).
-2. Safari → Teilen → **Zum Home-Bildschirm** (oder Chrome → Installieren).
-3. Danach startet die App auch ohne Netz (Start, Regale, Scan, Bestand, Suche).
-4. Offline-Änderungen werden lokal gespeichert; später wieder **Sync**.
+1. App einmal **online** öffnen, einloggen und **Sync** tippen.
+2. Kurz die Hauptseiten öffnen: **Regale, Bestand, Scannen, Suchen** (lädt CSS/JS in den Offline-Cache).
+3. Safari → Teilen → **Zum Home-Bildschirm** (oder Chrome → Installieren).
+4. Danach startet die App auch ohne Netz — mit normalem Layout, nicht nur Text.
+5. Offline-Änderungen werden lokal gespeichert; später wieder **Sync**.
 
 Daten liegen im Browser (IndexedDB) und werden mit dem Server abgeglichen.
 Ohne vorherigen Online-Besuch erscheint nur die Offline-Hinweisseite.
+Nach einem App-Update einmal online öffnen, damit neuer Cache greift.
 
 ## Typischer Ablauf
 

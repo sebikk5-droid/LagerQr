@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect } from "react";
-import { precacheAppShell } from "@/lib/pwa-cache";
+import { precacheAppShell, startAssetCacheWatcher } from "@/lib/pwa-cache";
 
 export function PwaRegister() {
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
 
     let cancelled = false;
+    let stopWatcher: (() => void) | undefined;
 
     async function register() {
       try {
@@ -17,15 +18,18 @@ export function PwaRegister() {
         });
         if (cancelled) return;
 
-        // Pick up a new SW quickly after deploys.
         void reg.update();
 
         const warm = () => {
-          if (!cancelled && navigator.onLine) void precacheAppShell();
+          if (cancelled) return;
+          void precacheAppShell();
         };
 
-        if (reg.active) warm();
-        navigator.serviceWorker.ready.then(warm).catch(() => undefined);
+        await navigator.serviceWorker.ready;
+        if (cancelled) return;
+
+        stopWatcher = startAssetCacheWatcher();
+        warm();
 
         navigator.serviceWorker.addEventListener("controllerchange", warm);
         window.addEventListener("online", warm);
@@ -38,6 +42,7 @@ export function PwaRegister() {
 
     return () => {
       cancelled = true;
+      stopWatcher?.();
     };
   }, []);
 

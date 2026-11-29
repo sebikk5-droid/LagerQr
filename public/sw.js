@@ -1,5 +1,5 @@
-/* LagerQR service worker — enables offline shell after first online visit. */
-const CACHE = "lagerqr-app-v7";
+/* LagerQR service worker — cache pages + Next CSS/JS for full offline UI. */
+const CACHE = "lagerqr-app-v8";
 const PRECACHE = [
   "/",
   "/regaly",
@@ -19,11 +19,7 @@ self.addEventListener("install", (event) => {
     caches
       .open(CACHE)
       .then((cache) =>
-        Promise.all(
-          PRECACHE.map((url) =>
-            cache.add(url).catch(() => undefined),
-          ),
-        ),
+        Promise.all(PRECACHE.map((url) => cache.add(url).catch(() => undefined))),
       )
       .then(() => self.skipWaiting()),
   );
@@ -46,12 +42,29 @@ self.addEventListener("message", (event) => {
   const data = event.data;
   if (!data || data.type !== "PRECACHE") return;
   const urls = Array.isArray(data.urls) ? data.urls : PRECACHE;
-  event.waitUntil(
-    caches.open(CACHE).then((cache) =>
-      Promise.all(urls.map((url) => cache.add(url).catch(() => undefined))),
-    ),
-  );
+  event.waitUntil(precacheUrls(urls));
 });
+
+async function precacheUrls(urls) {
+  const cache = await caches.open(CACHE);
+  await Promise.all(
+    [...new Set(urls)].map(async (url) => {
+      try {
+        const request = new Request(url, { credentials: "same-origin" });
+        const response = await fetch(request);
+        if (response && response.ok) {
+          await cache.put(request, response.clone());
+          const parsed = new URL(request.url, self.location.origin);
+          if (!parsed.pathname.startsWith("/_next/")) {
+            await cache.put(parsed.pathname, response.clone());
+          }
+        }
+      } catch {
+        // ignore
+      }
+    }),
+  );
+}
 
 function isSameOrigin(url) {
   return url.origin === self.location.origin;
@@ -65,9 +78,12 @@ function isDocumentRequest(request) {
   );
 }
 
-function isStaticAsset(url) {
+function isNextAsset(url) {
+  return url.pathname.startsWith("/_next/");
+}
+
+function isStaticShell(url) {
   return (
-    url.pathname.startsWith("/_next/static/") ||
     url.pathname.startsWith("/icon-") ||
     url.pathname === "/manifest.webmanifest" ||
     url.pathname === "/offline.html" ||
@@ -79,40 +95,44 @@ function isRscRequest(request, url) {
   return (
     url.searchParams.has("_rsc") ||
     request.headers.get("rsc") === "1" ||
-    request.headers.get("next-router-prefetch") === "1"
+    request.headers.get("next-router-prefetch") === "1" ||
+    request.headers.get("next-router-state-tree") != null
   );
 }
 
 async function matchCached(cache, request) {
   const exact = await cache.match(request);
   if (exact) return exact;
-  // Navigations often differ by search/RSC params — fall back to pathname.
   try {
     const url = new URL(request.url);
-    const byPath = await cache.match(url.pathname);
+    const byPath = await cache.match(url.pathname + url.search);
     if (byPath) return byPath;
+    const byPathname = await cache.match(url.pathname);
+    if (byPathname) return byPathname;
   } catch {
     // ignore
   }
   return cache.match(request, { ignoreSearch: true });
 }
 
+async function putInCache(cache, request, response) {
+  if (!response || !response.ok) return;
+  await cache.put(request, response.clone());
+  try {
+    const url = new URL(request.url);
+    if (isDocumentRequest(request) && !url.pathname.startsWith("/_next/")) {
+      await cache.put(url.pathname, response.clone());
+    }
+  } catch {
+    // ignore
+  }
+}
+
 async function networkFirst(request) {
   const cache = await caches.open(CACHE);
   try {
     const response = await fetch(request);
-    if (response && response.ok) {
-      void cache.put(request, response.clone());
-      // Also store clean pathname for offline navigations.
-      try {
-        const url = new URL(request.url);
-        if (isDocumentRequest(request) && url.origin === self.location.origin) {
-          void cache.put(url.pathname, response.clone());
-        }
-      } catch {
-        // ignore
-      }
-    }
+    void putInCache(cache, request, response);
     return response;
   } catch {
     const cached = await matchCached(cache, request);
@@ -132,13 +152,11 @@ async function networkFirst(request) {
 
 async function cacheFirst(request) {
   const cache = await caches.open(CACHE);
-  const cached = await cache.match(request);
+  const cached = await matchCached(cache, request);
   if (cached) return cached;
   try {
     const response = await fetch(request);
-    if (response && response.ok) {
-      void cache.put(request, response.clone());
-    }
+    void putInCache(cache, request, response);
     return response;
   } catch {
     return new Response("Offline", { status: 503 });
@@ -153,7 +171,6 @@ self.addEventListener("fetch", (event) => {
   if (!isSameOrigin(url)) return;
   if (url.pathname === "/sw.js") return;
 
-  // API: network only (inventory writes go through IndexedDB outbox when offline).
   if (url.pathname.startsWith("/api/")) {
     event.respondWith(
       fetch(request).catch(
@@ -167,7 +184,8 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (isStaticAsset(url)) {
+  // CSS/JS/fonts from Next MUST be cached or offline UI is bare text.
+  if (isNextAsset(url) || isStaticShell(url)) {
     event.respondWith(cacheFirst(request));
     return;
   }
@@ -177,6 +195,5 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Other same-origin GETs (fonts, etc.): stale-while-revalidate style.
   event.respondWith(networkFirst(request));
 });
