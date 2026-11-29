@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ChevronDown, ChevronRight, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -23,6 +23,7 @@ import {
   deleteBox,
   deleteShelf,
   listShelvesWithBoxes,
+  updateShelf,
 } from "@/lib/inventory";
 import { useOffline } from "@/components/offline-provider";
 
@@ -38,6 +39,7 @@ export default function ShelvesPage() {
   const [openShelfId, setOpenShelfId] = useState<string | null>(openFromUrl);
 
   const [shelfOpen, setShelfOpen] = useState(false);
+  const [editingShelfId, setEditingShelfId] = useState<string | null>(null);
   const [shelfName, setShelfName] = useState("");
   const [shelfLoc, setShelfLoc] = useState("");
   const [boxOpen, setBoxOpen] = useState(false);
@@ -73,16 +75,42 @@ export default function ShelvesPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lastMessage, openFromUrl]);
 
+  function openCreateShelf() {
+    setEditingShelfId(null);
+    setShelfName("");
+    setShelfLoc("");
+    setFormError(null);
+    setShelfOpen(true);
+  }
+
+  function openEditShelf(shelf: Shelf) {
+    setEditingShelfId(shelf.id);
+    setShelfName(shelf.name);
+    setShelfLoc(shelf.location || "");
+    setFormError(null);
+    setShelfOpen(true);
+  }
+
   async function saveShelf() {
     if (!shelfName.trim() || saving) return;
     setSaving(true);
     setFormError(null);
     try {
-      const shelf = await createShelf({ name: shelfName, location: shelfLoc });
+      if (editingShelfId) {
+        await updateShelf({
+          id: editingShelfId,
+          name: shelfName,
+          location: shelfLoc,
+        });
+        setOpenShelfId(editingShelfId);
+      } else {
+        const shelf = await createShelf({ name: shelfName, location: shelfLoc });
+        setOpenShelfId(shelf.id);
+      }
       setShelfOpen(false);
+      setEditingShelfId(null);
       setShelfName("");
       setShelfLoc("");
-      setOpenShelfId(shelf.id);
       await load();
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "Speicherfehler");
@@ -158,10 +186,7 @@ export default function ShelvesPage() {
         <button
           type="button"
           className={cn(buttonVariants({ size: "sm" }))}
-          onClick={() => {
-            setFormError(null);
-            setShelfOpen(true);
-          }}
+          onClick={openCreateShelf}
         >
           <Plus className="size-4" />
           Regal
@@ -189,7 +214,7 @@ export default function ShelvesPage() {
           <button
             type="button"
             className={cn(buttonVariants(), "mt-4")}
-            onClick={() => setShelfOpen(true)}
+            onClick={openCreateShelf}
           >
             <Plus className="size-4" />
             Regal hinzufügen
@@ -230,6 +255,14 @@ export default function ShelvesPage() {
                     <span className="shrink-0 text-xs text-muted-foreground">
                       {boxes.length}
                     </span>
+                  </button>
+                  <button
+                    type="button"
+                    className="px-2 text-muted-foreground hover:text-foreground"
+                    aria-label={`Regal ${shelf.name} umbenennen`}
+                    onClick={() => openEditShelf(shelf)}
+                  >
+                    <Pencil className="size-4" />
                   </button>
                   <button
                     type="button"
@@ -302,11 +335,23 @@ export default function ShelvesPage() {
         </ul>
       )}
 
-      <Dialog open={shelfOpen} onOpenChange={setShelfOpen}>
+      <Dialog
+        open={shelfOpen}
+        onOpenChange={(next) => {
+          setShelfOpen(next);
+          if (!next) setEditingShelfId(null);
+        }}
+      >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Neues Regal</DialogTitle>
-            <DialogDescription>Kurzer Name reicht.</DialogDescription>
+            <DialogTitle>
+              {editingShelfId ? "Regal bearbeiten" : "Neues Regal"}
+            </DialogTitle>
+            <DialogDescription>
+              {editingShelfId
+                ? "Name und Standort ändern."
+                : "Kurzer Name reicht."}
+            </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 py-3">
             <div className="space-y-1.5">
@@ -352,7 +397,11 @@ export default function ShelvesPage() {
               disabled={saving || !shelfName.trim()}
               onClick={() => void saveShelf()}
             >
-              {saving ? "Speichern…" : "Hinzufügen"}
+              {saving
+                ? "Speichern…"
+                : editingShelfId
+                  ? "Speichern"
+                  : "Hinzufügen"}
             </button>
           </DialogFooter>
         </DialogContent>

@@ -157,6 +157,27 @@ export async function createShelf(input: {
   return shelf;
 }
 
+export async function updateShelf(input: {
+  id: string;
+  name: string;
+  location?: string;
+}): Promise<Shelf> {
+  const db = getLocalDb();
+  const existing = await db.shelves.get(input.id);
+  if (!existing) throw new Error("Regal nicht gefunden.");
+  const shelf: Shelf = {
+    ...existing,
+    name: input.name.trim(),
+    location: input.location?.trim() ?? "",
+  };
+  await db.shelves.put(shelf);
+  await tryOnlineRequest("PATCH", `/api/shelves/${shelf.id}`, {
+    name: shelf.name,
+    location: shelf.location,
+  });
+  return shelf;
+}
+
 export async function deleteShelf(id: string) {
   const db = getLocalDb();
   const boxes = await db.boxes.where("shelf_id").equals(id).toArray();

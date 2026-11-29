@@ -30,6 +30,37 @@ export async function GET(request: Request, { params }: Params) {
   return NextResponse.json({ shelf, boxes });
 }
 
+export async function PATCH(request: Request, { params }: Params) {
+  const denied = await requireWriteAccess(request);
+  if (denied) return denied;
+
+  const { id } = await params;
+  const body = (await request.json()) as {
+    name?: string;
+    location?: string;
+  };
+  const name = body.name?.trim();
+  if (!name) {
+    return NextResponse.json(
+      { error: "Bitte einen Regalnamen angeben." },
+      { status: 400 },
+    );
+  }
+  const location = body.location?.trim() ?? "";
+
+  const rows = await sql<Shelf>(
+    `update shelves
+     set name = $1, location = $2
+     where id = $3
+     returning *`,
+    [name, location, id],
+  );
+  if (rows.length === 0) {
+    return NextResponse.json({ error: "Regal nicht gefunden." }, { status: 404 });
+  }
+  return NextResponse.json({ shelf: rows[0] });
+}
+
 export async function DELETE(request: Request, { params }: Params) {
   const denied = await requireWriteAccess(request);
   if (denied) return denied;
