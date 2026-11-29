@@ -237,8 +237,10 @@ export default function BoxPage() {
               >
                 <div className="min-w-0">
                   <p className="truncate font-medium">{part.name}</p>
+                  <p className="font-mono text-sm text-amber-800">
+                    Artikel-Nr. {part.sku || "—"}
+                  </p>
                   <p className="text-sm text-muted-foreground">
-                    {part.sku ? `${part.sku} · ` : ""}
                     {Number(part.quantity)} {part.unit}
                   </p>
                 </div>
@@ -300,6 +302,17 @@ export default function BoxPage() {
             </DialogHeader>
             <div className="space-y-3 py-3">
               <div className="space-y-1.5">
+                <Label htmlFor="part-sku">Artikel-Nr.</Label>
+                <Input
+                  id="part-sku"
+                  value={sku}
+                  onChange={(e) => setSku(e.target.value)}
+                  placeholder="z. B. 100234"
+                  required
+                  className="font-mono"
+                />
+              </div>
+              <div className="space-y-1.5">
                 <Label htmlFor="part-name">Name</Label>
                 <Input
                   id="part-name"
@@ -309,25 +322,14 @@ export default function BoxPage() {
                   required
                 />
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <Label htmlFor="part-sku">SKU / Index</Label>
-                  <Input
-                    id="part-sku"
-                    value={sku}
-                    onChange={(e) => setSku(e.target.value)}
-                    placeholder="optional"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="part-unit">Einheit</Label>
-                  <Input
-                    id="part-unit"
-                    value={unit}
-                    onChange={(e) => setUnit(e.target.value)}
-                    placeholder="Stk"
-                  />
-                </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="part-unit">Einheit</Label>
+                <Input
+                  id="part-unit"
+                  value={unit}
+                  onChange={(e) => setUnit(e.target.value)}
+                  placeholder="Stk"
+                />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="part-qty">Anfangsmenge</Label>
@@ -361,7 +363,10 @@ export default function BoxPage() {
               >
                 Abbrechen
               </button>
-              <Button type="submit" disabled={saving || !partName.trim()}>
+              <Button
+                type="submit"
+                disabled={saving || !partName.trim() || !sku.trim()}
+              >
                 {saving ? "Speichern…" : "Hinzufügen"}
               </Button>
             </DialogFooter>

@@ -14,9 +14,16 @@ export async function POST(request: Request) {
   };
   const boxId = body.box_id?.trim();
   const name = body.name?.trim();
+  const sku = body.sku?.trim() ?? "";
   if (!boxId || !name) {
     return NextResponse.json(
       { error: "Bitte Behälter und Teilename angeben." },
+      { status: 400 },
+    );
+  }
+  if (!sku) {
+    return NextResponse.json(
+      { error: "Bitte Artikel-Nr. angeben." },
       { status: 400 },
     );
   }
@@ -43,7 +50,7 @@ export async function POST(request: Request) {
       id,
       boxId,
       name,
-      body.sku?.trim() ?? "",
+      sku,
       quantity,
       body.unit?.trim() || "Stk",
       body.notes?.trim() ?? "",

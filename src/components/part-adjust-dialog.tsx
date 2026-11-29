@@ -69,7 +69,7 @@ export function PartAdjustDialog({ part, open, onOpenChange, onSaved }: Props) {
           <DialogTitle>Bestandskorrektur</DialogTitle>
           <DialogDescription>
             {part
-              ? `${part.name}${part.sku ? ` · ${part.sku}` : ""}`
+              ? `${part.name}${part.sku ? ` · Artikel-Nr. ${part.sku}` : ""}`
               : "Teil auswählen"}
           </DialogDescription>
         </DialogHeader>
