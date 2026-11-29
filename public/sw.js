@@ -1,17 +1,23 @@
-const CACHE = "lagerqr-shell-v1";
-const SHELL = ["/", "/regaly", "/skan", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png"];
+const CACHE = "lagerqr-static-v3";
+const STATIC = ["/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/apple-touch-icon.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting()),
+    caches
+      .open(CACHE)
+      .then((cache) => cache.addAll(STATIC))
+      .then(() => self.skipWaiting()),
   );
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))),
-    ).then(() => self.clients.claim()),
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))),
+      )
+      .then(() => self.clients.claim()),
   );
 });
 
@@ -22,27 +28,46 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Network-first for API; cache shell/assets for offline.
+  // Never cache API — always network.
   if (url.pathname.startsWith("/api/")) {
     event.respondWith(
-      fetch(request).catch(() => new Response(JSON.stringify({ error: "offline" }), {
-        status: 503,
-        headers: { "Content-Type": "application/json" },
-      })),
+      fetch(request).catch(
+        () =>
+          new Response(JSON.stringify({ error: "offline" }), {
+            status: 503,
+            headers: { "Content-Type": "application/json" },
+          }),
+      ),
     );
     return;
   }
 
+  // Navigations / HTML: network-first, do not serve stale authenticated pages.
+  const isDocument =
+    request.mode === "navigate" ||
+    request.destination === "document" ||
+    (request.headers.get("accept") || "").includes("text/html");
+
+  if (isDocument) {
+    event.respondWith(
+      fetch(request)
+        .then((response) => response)
+        .catch(() => caches.match(request)),
+    );
+    return;
+  }
+
+  // Static assets only: cache-first.
   event.respondWith(
     caches.match(request).then((cached) => {
-      const network = fetch(request)
-        .then((response) => {
+      if (cached) return cached;
+      return fetch(request).then((response) => {
+        if (response.ok) {
           const copy = response.clone();
           void caches.open(CACHE).then((cache) => cache.put(request, copy));
-          return response;
-        })
-        .catch(() => cached);
-      return cached || network;
+        }
+        return response;
+      });
     }),
   );
 });
