@@ -387,7 +387,7 @@ export default function ShelvesPage() {
                         {boxes.map((box) => (
                           <li key={box.id} className="flex items-stretch">
                             <Link
-                              href={`/pudlo/${encodeURIComponent(box.code)}`}
+                              href={`/behaelter/${encodeURIComponent(box.code)}`}
                               className="flex min-w-0 flex-1 items-center gap-3 px-4 py-2.5 pl-9 hover:bg-muted/50"
                             >
                               <span className="min-w-0 flex-1">
@@ -613,7 +613,7 @@ export default function ShelvesPage() {
                 id="box-name"
                 value={boxName}
                 onChange={(e) => setBoxName(e.target.value)}
-                placeholder="z. B. Box 1"
+                placeholder="z. B. Behälter 1"
                 autoFocus
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {

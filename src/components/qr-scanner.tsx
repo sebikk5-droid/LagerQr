@@ -15,9 +15,11 @@ function normalizeCode(raw: string): string {
   try {
     const url = new URL(trimmed);
     const parts = url.pathname.split("/").filter(Boolean);
-    const pudloIdx = parts.findIndex((p) => p === "pudlo");
-    if (pudloIdx >= 0 && parts[pudloIdx + 1]) {
-      return decodeURIComponent(parts[pudloIdx + 1]).toUpperCase();
+    const behaelterIdx = parts.findIndex(
+      (p) => p === "behaelter" || p === "pudlo",
+    );
+    if (behaelterIdx >= 0 && parts[behaelterIdx + 1]) {
+      return decodeURIComponent(parts[behaelterIdx + 1]).toUpperCase();
     }
   } catch {
     // not a URL
@@ -69,7 +71,7 @@ export function QrScanner() {
             .catch(() => undefined)
             .finally(() => {
               setRunning(false);
-              router.push(`/pudlo/${encodeURIComponent(code)}`);
+              router.push(`/behaelter/${encodeURIComponent(code)}`);
             });
         },
         () => undefined,
@@ -96,7 +98,7 @@ export function QrScanner() {
     e.preventDefault();
     const code = normalizeCode(manual);
     if (!code) return;
-    router.push(`/pudlo/${encodeURIComponent(code)}`);
+    router.push(`/behaelter/${encodeURIComponent(code)}`);
   }
 
   return (

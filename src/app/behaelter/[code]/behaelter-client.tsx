@@ -37,7 +37,7 @@ import {
 } from "@/lib/inventory";
 import { useOffline } from "@/components/offline-provider";
 
-export default function BoxPage() {
+export default function BehaelterPage() {
   const params = useParams<{ code: string }>();
   const router = useRouter();
   const { lastMessage } = useOffline();

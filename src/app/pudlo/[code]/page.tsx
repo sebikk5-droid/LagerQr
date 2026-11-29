@@ -1,30 +1,13 @@
 import { Suspense } from "react";
-import { AuthGate } from "@/components/auth-gate";
-import BoxPage from "./box-client";
+import PudloRedirect from "./redirect-client";
 
-type Props = { params: Promise<{ code: string }> };
-
-async function Gate({ params }: Props) {
-  const { code } = await params;
-  return (
-    <AuthGate path={`/pudlo/${code}`}>
-      <BoxPage />
-    </AuthGate>
-  );
-}
-
-export default function Page({ params }: Props) {
+/** Alte /pudlo/… Links → /behaelter/… */
+export default function Page() {
   return (
     <Suspense
-      fallback={
-        <div className="space-y-3">
-          <div className="h-8 w-40 animate-pulse rounded-lg bg-muted/70" />
-          <div className="h-28 animate-pulse rounded-2xl bg-muted/70" />
-          <div className="h-40 animate-pulse rounded-2xl bg-muted/70" />
-        </div>
-      }
+      fallback={<div className="h-24 animate-pulse rounded-2xl bg-muted/70" />}
     >
-      <Gate params={params} />
+      <PudloRedirect />
     </Suspense>
   );
 }
