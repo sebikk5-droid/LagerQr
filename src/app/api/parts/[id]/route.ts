@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireWriteAccess } from "@/lib/api-guard";
 import { sql } from "@/lib/db";
 import { newId } from "@/lib/ids";
 import type { Part } from "@/lib/types";
@@ -6,6 +7,9 @@ import type { Part } from "@/lib/types";
 type Params = { params: Promise<{ id: string }> };
 
 export async function PATCH(request: Request, { params }: Params) {
+  const denied = await requireWriteAccess(request);
+  if (denied) return denied;
+
   const { id } = await params;
   const body = (await request.json()) as {
     name?: string;
@@ -62,7 +66,10 @@ export async function PATCH(request: Request, { params }: Params) {
   return NextResponse.json(updated);
 }
 
-export async function DELETE(_request: Request, { params }: Params) {
+export async function DELETE(request: Request, { params }: Params) {
+  const denied = await requireWriteAccess(request);
+  if (denied) return denied;
+
   const { id } = await params;
   const result = await sql<{ id: string }>(
     `delete from parts where id = $1 returning id`,

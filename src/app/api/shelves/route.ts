@@ -1,9 +1,13 @@
 import { NextResponse } from "next/server";
+import { requireAccess, requireWriteAccess } from "@/lib/api-guard";
 import { sql } from "@/lib/db";
 import { newId } from "@/lib/ids";
 import type { Shelf } from "@/lib/types";
 
 export async function GET() {
+  const denied = await requireAccess();
+  if (denied) return denied;
+
   const shelves = await sql<Shelf>(
     `select s.*,
             (select count(*)::int from boxes b where b.shelf_id = s.id) as box_count
@@ -14,6 +18,9 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const denied = await requireWriteAccess(request);
+  if (denied) return denied;
+
   const body = (await request.json()) as {
     id?: string;
     name?: string;

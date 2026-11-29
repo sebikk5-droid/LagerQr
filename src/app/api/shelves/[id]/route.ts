@@ -1,10 +1,14 @@
 import { NextResponse } from "next/server";
+import { requireAccess, requireWriteAccess } from "@/lib/api-guard";
 import { sql } from "@/lib/db";
 import type { Box, Shelf } from "@/lib/types";
 
 type Params = { params: Promise<{ id: string }> };
 
 export async function GET(_request: Request, { params }: Params) {
+  const denied = await requireAccess();
+  if (denied) return denied;
+
   const { id } = await params;
   const [shelf] = await sql<Shelf>(
     `select s.*,
@@ -26,7 +30,10 @@ export async function GET(_request: Request, { params }: Params) {
   return NextResponse.json({ shelf, boxes });
 }
 
-export async function DELETE(_request: Request, { params }: Params) {
+export async function DELETE(request: Request, { params }: Params) {
+  const denied = await requireWriteAccess(request);
+  if (denied) return denied;
+
   const { id } = await params;
   const result = await sql<{ id: string }>(
     `delete from shelves where id = $1 returning id`,

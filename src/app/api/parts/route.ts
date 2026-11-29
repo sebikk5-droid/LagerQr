@@ -1,9 +1,13 @@
 import { NextResponse } from "next/server";
+import { requireWriteAccess } from "@/lib/api-guard";
 import { sql } from "@/lib/db";
 import { newId } from "@/lib/ids";
 import type { Part } from "@/lib/types";
 
 export async function POST(request: Request) {
+  const denied = await requireWriteAccess(request);
+  if (denied) return denied;
+
   const body = (await request.json()) as {
     id?: string;
     box_id?: string;

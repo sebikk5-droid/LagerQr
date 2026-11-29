@@ -3,6 +3,7 @@ import {
   ACCESS_COOKIE,
   accessTokenForPin,
   getAccessPin,
+  isPinConfigured,
   isUsingFallbackPin,
   pinMatches,
 } from "@/lib/access";
@@ -30,6 +31,7 @@ function rateLimited(key: string): boolean {
 
 export async function GET() {
   return NextResponse.json({
+    configured: isPinConfigured(),
     fallbackPin: isUsingFallbackPin(),
   });
 }
@@ -40,6 +42,13 @@ export async function POST(request: Request) {
     return NextResponse.json(
       { error: "Zu viele Versuche. Bitte später erneut." },
       { status: 429 },
+    );
+  }
+
+  if (!isPinConfigured()) {
+    return NextResponse.json(
+      { error: "Zugang-PIN ist nicht konfiguriert." },
+      { status: 503 },
     );
   }
 

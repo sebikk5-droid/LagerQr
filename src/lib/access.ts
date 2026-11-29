@@ -1,14 +1,22 @@
 export const ACCESS_COOKIE = "lagerqr_access";
 
-/** Shared firm PIN. Set APP_ACCESS_PIN in Cursor app secrets for production. */
+/**
+ * Shared firm PIN. Production (public/hosting) requires APP_ACCESS_PIN.
+ * Local/dev only falls back to 1234 so the app stays usable without secrets.
+ */
 export function getAccessPin(): string {
   const fromEnv = process.env.APP_ACCESS_PIN?.trim();
   if (fromEnv) return fromEnv;
+  if (process.env.NODE_ENV === "production") return "";
   return "1234";
 }
 
 export function isUsingFallbackPin(): boolean {
-  return !process.env.APP_ACCESS_PIN?.trim();
+  return !process.env.APP_ACCESS_PIN?.trim() && process.env.NODE_ENV !== "production";
+}
+
+export function isPinConfigured(): boolean {
+  return getAccessPin().length > 0;
 }
 
 function toHex(buffer: ArrayBuffer): string {
@@ -36,10 +44,14 @@ export async function verifyAccessCookie(
   cookieValue: string | undefined,
 ): Promise<boolean> {
   if (!cookieValue) return false;
-  const expected = await accessTokenForPin(getAccessPin());
+  const pin = getAccessPin();
+  if (!pin) return false;
+  const expected = await accessTokenForPin(pin);
   return safeEqual(cookieValue, expected);
 }
 
 export async function pinMatches(input: string): Promise<boolean> {
-  return safeEqual(input.trim(), getAccessPin());
+  const pin = getAccessPin();
+  if (!pin) return false;
+  return safeEqual(input.trim(), pin);
 }

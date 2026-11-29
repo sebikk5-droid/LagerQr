@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { ACCESS_COOKIE, verifyAccessCookie } from "@/lib/access";
+import { ACCESS_COOKIE, isPinConfigured, verifyAccessCookie } from "@/lib/access";
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -18,8 +18,12 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
+  // Inventory APIs always require a valid access cookie (defense in depth with route guards).
   const cookie = request.cookies.get(ACCESS_COOKIE)?.value;
-  if (await verifyAccessCookie(cookie)) {
+  const authorized =
+    isPinConfigured() && (await verifyAccessCookie(cookie));
+
+  if (authorized) {
     return NextResponse.next();
   }
 

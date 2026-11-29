@@ -1,8 +1,12 @@
 import { NextResponse } from "next/server";
+import { requireAccess } from "@/lib/api-guard";
 import { sql } from "@/lib/db";
 import type { Adjustment, Box, Part, Shelf } from "@/lib/types";
 
 export async function GET() {
+  const denied = await requireAccess();
+  if (denied) return denied;
+
   const shelves = await sql<Shelf>(`select * from shelves order by name asc`);
   const boxes = await sql<Box>(`select * from boxes order by code asc`);
   const parts = await sql<Part>(`select * from parts order by name asc`);

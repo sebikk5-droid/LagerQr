@@ -1,10 +1,14 @@
 import { NextResponse } from "next/server";
+import { requireAccess, requireWriteAccess } from "@/lib/api-guard";
 import { sql } from "@/lib/db";
 import type { Adjustment, Box, Part } from "@/lib/types";
 
 type Params = { params: Promise<{ code: string }> };
 
 export async function GET(_request: Request, { params }: Params) {
+  const denied = await requireAccess();
+  if (denied) return denied;
+
   const { code } = await params;
   const normalized = decodeURIComponent(code).trim().toUpperCase();
   const [box] = await sql<Box>(
@@ -39,6 +43,9 @@ export async function GET(_request: Request, { params }: Params) {
 }
 
 export async function PATCH(request: Request, { params }: Params) {
+  const denied = await requireWriteAccess(request);
+  if (denied) return denied;
+
   const { code } = await params;
   const normalized = decodeURIComponent(code).trim().toUpperCase();
   const body = (await request.json()) as {
@@ -62,7 +69,10 @@ export async function PATCH(request: Request, { params }: Params) {
   return NextResponse.json({ ok: true });
 }
 
-export async function DELETE(_request: Request, { params }: Params) {
+export async function DELETE(request: Request, { params }: Params) {
+  const denied = await requireWriteAccess(request);
+  if (denied) return denied;
+
   const { code } = await params;
   const normalized = decodeURIComponent(code).trim().toUpperCase();
   const result = await sql<{ id: string }>(
