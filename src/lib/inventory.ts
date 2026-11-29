@@ -66,9 +66,9 @@ export async function listShelves(): Promise<Shelf[]> {
   return withCounts.sort((a, b) => a.name.localeCompare(b.name, "de"));
 }
 
-/** Shelves with nested boxes — for the compact Regale browser. */
+/** Shelves with nested boxes and parts stored directly on the shelf. */
 export async function listShelvesWithBoxes(): Promise<
-  { shelf: Shelf; boxes: Box[] }[]
+  { shelf: Shelf; boxes: Box[]; parts: Part[] }[]
 > {
   const shelves = await listShelves();
   const db = getLocalDb();
@@ -82,7 +82,12 @@ export async function listShelvesWithBoxes(): Promise<
         })),
       );
       withCounts.sort((a, b) => a.code.localeCompare(b.code));
-      return { shelf, boxes: withCounts };
+      const parts = (
+        await db.parts.where("shelf_id").equals(shelf.id).toArray()
+      )
+        .filter((p) => !p.box_id)
+        .sort((a, b) => a.name.localeCompare(b.name, "de"));
+      return { shelf, boxes: withCounts, parts };
     }),
   );
 }
@@ -180,6 +185,12 @@ export async function updateShelf(input: {
 
 export async function deleteShelf(id: string) {
   const db = getLocalDb();
+  const shelfParts = await db.parts.where("shelf_id").equals(id).toArray();
+  for (const part of shelfParts) {
+    await db.adjustments.where("part_id").equals(part.id).delete();
+  }
+  await db.parts.where("shelf_id").equals(id).delete();
+
   const boxes = await db.boxes.where("shelf_id").equals(id).toArray();
   for (const box of boxes) {
     const parts = await db.parts.where("box_id").equals(box.id).toArray();
@@ -269,7 +280,8 @@ export async function deleteBox(code: string) {
 }
 
 export async function createPart(input: {
-  box_id: string;
+  box_id?: string;
+  shelf_id?: string;
   name: string;
   sku: string;
   quantity?: number;
@@ -277,9 +289,25 @@ export async function createPart(input: {
   notes?: string;
 }): Promise<Part> {
   const db = getLocalDb();
+  let boxId = input.box_id?.trim() || null;
+  let shelfId = input.shelf_id?.trim() || null;
+
+  if (boxId) {
+    const box = await db.boxes.get(boxId);
+    if (!box) throw new Error("Behälter nicht gefunden.");
+    shelfId = box.shelf_id;
+  } else if (shelfId) {
+    const shelf = await db.shelves.get(shelfId);
+    if (!shelf) throw new Error("Regal nicht gefunden.");
+    boxId = null;
+  } else {
+    throw new Error("Bitte Behälter oder Regal angeben.");
+  }
+
   const part: Part = {
     id: newId("part"),
-    box_id: input.box_id,
+    box_id: boxId,
+    shelf_id: shelfId,
     name: input.name.trim(),
     sku: input.sku.trim(),
     quantity: Number(input.quantity ?? 0),
@@ -291,6 +319,7 @@ export async function createPart(input: {
   await tryOnlineRequest("POST", "/api/parts", {
     id: part.id,
     box_id: part.box_id,
+    shelf_id: part.shelf_id,
     name: part.name,
     sku: part.sku,
     quantity: part.quantity,

@@ -29,6 +29,29 @@ class InventoryDB extends Dexie {
       outbox: "id, created_at",
       meta: "key",
     });
+    this.version(2)
+      .stores({
+        shelves: "id, name",
+        boxes: "id, shelf_id, code",
+        parts: "id, box_id, shelf_id, sku",
+        adjustments: "id, part_id, created_at",
+        outbox: "id, created_at",
+        meta: "key",
+      })
+      .upgrade(async (tx) => {
+        const boxes = await tx.table("boxes").toArray();
+        const byId = new Map(boxes.map((b: Box) => [b.id, b.shelf_id]));
+        await tx
+          .table("parts")
+          .toCollection()
+          .modify((part: Part) => {
+            if (!part.shelf_id && part.box_id) {
+              part.shelf_id = byId.get(part.box_id) ?? null;
+            }
+            if (part.box_id === undefined) part.box_id = null;
+            if (part.shelf_id === undefined) part.shelf_id = null;
+          });
+      });
   }
 }
 

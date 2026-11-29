@@ -249,13 +249,17 @@ function buildRows(data: {
   const rows: Row[] = [];
 
   for (const part of data.parts) {
-    const box = boxes.get(part.box_id);
-    const shelf = box ? shelves.get(box.shelf_id) : undefined;
+    const box = part.box_id ? boxes.get(part.box_id) : undefined;
+    const shelf = box
+      ? shelves.get(box.shelf_id)
+      : part.shelf_id
+        ? shelves.get(part.shelf_id)
+        : undefined;
     rows.push({
       shelfName: shelf?.name ?? "Ohne Regal",
       shelfLocation: shelf?.location ?? "",
       boxCode: box?.code ?? "—",
-      boxName: box?.name ?? "Unbekannt",
+      boxName: box?.name ?? "direkt am Regal",
       partName: part.name,
       sku: part.sku ?? "",
       quantity: Number(part.quantity) || 0,

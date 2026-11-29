@@ -19,7 +19,9 @@ export type Box = {
 
 export type Part = {
   id: string;
-  box_id: string;
+  /** Null when the part sits directly on a shelf (no Behälter). */
+  box_id: string | null;
+  shelf_id: string | null;
   name: string;
   sku: string;
   quantity: number;

@@ -3,7 +3,15 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ChevronDown, ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronRight,
+  Pencil,
+  Plus,
+  SlidersHorizontal,
+  Trash2,
+} from "lucide-react";
+import { PartAdjustDialog } from "@/components/part-adjust-dialog";
 import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -16,11 +24,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "cn";
-import type { Box, Shelf } from "@/lib/types";
+import type { Box, Part, Shelf } from "@/lib/types";
 import {
   createBox,
+  createPart,
   createShelf,
   deleteBox,
+  deletePart,
   deleteShelf,
   listShelvesWithBoxes,
   updateBox,
@@ -28,7 +38,7 @@ import {
 } from "@/lib/inventory";
 import { useOffline } from "@/components/offline-provider";
 
-type ShelfGroup = { shelf: Shelf; boxes: Box[] };
+type ShelfGroup = { shelf: Shelf; boxes: Box[]; parts: Part[] };
 
 export default function ShelvesPage() {
   const { lastMessage } = useOffline();
@@ -48,6 +58,13 @@ export default function ShelvesPage() {
   const [editingBoxCode, setEditingBoxCode] = useState<string | null>(null);
   const [boxName, setBoxName] = useState("");
   const [boxNotes, setBoxNotes] = useState("");
+  const [partOpen, setPartOpen] = useState(false);
+  const [partShelfId, setPartShelfId] = useState<string | null>(null);
+  const [partName, setPartName] = useState("");
+  const [partSku, setPartSku] = useState("");
+  const [partQty, setPartQty] = useState("0");
+  const [partUnit, setPartUnit] = useState("Stk");
+  const [adjustPart, setAdjustPart] = useState<Part | null>(null);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -74,7 +91,6 @@ export default function ShelvesPage() {
 
   useEffect(() => {
     void load();
-    // openFromUrl used inside load for initial expand
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lastMessage, openFromUrl]);
 
@@ -155,6 +171,33 @@ export default function ShelvesPage() {
     }
   }
 
+  async function saveShelfPart() {
+    if (!partShelfId || !partName.trim() || !partSku.trim() || saving) return;
+    setSaving(true);
+    setFormError(null);
+    try {
+      await createPart({
+        shelf_id: partShelfId,
+        name: partName,
+        sku: partSku,
+        quantity: Number(partQty) || 0,
+        unit: partUnit,
+      });
+      setPartOpen(false);
+      setPartName("");
+      setPartSku("");
+      setPartQty("0");
+      setPartUnit("Stk");
+      setOpenShelfId(partShelfId);
+      setPartShelfId(null);
+      await load();
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "Speicherfehler");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function removeShelf(shelf: Shelf) {
     const ok = window.confirm(
       `Regal „${shelf.name}“ löschen? Alle Behälter und Teile darin werden mitgelöscht.`,
@@ -188,6 +231,22 @@ export default function ShelvesPage() {
     }
   }
 
+  async function removePart(part: Part) {
+    const ok = window.confirm(
+      `Teil „${part.name}“ (Art.-Nr. ${part.sku || "—"}) löschen?`,
+    );
+    if (!ok) return;
+    setBusyId(part.id);
+    try {
+      await deletePart(part.id);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Löschfehler");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   function openAddBox(shelfId: string) {
     setEditingBoxCode(null);
     setBoxShelfId(shelfId);
@@ -204,6 +263,16 @@ export default function ShelvesPage() {
     setBoxNotes(box.notes || "");
     setFormError(null);
     setBoxOpen(true);
+  }
+
+  function openAddPart(shelfId: string) {
+    setPartShelfId(shelfId);
+    setPartName("");
+    setPartSku("");
+    setPartQty("0");
+    setPartUnit("Stk");
+    setFormError(null);
+    setPartOpen(true);
   }
 
   return (
@@ -238,7 +307,7 @@ export default function ShelvesPage() {
         <div className="rounded-2xl border border-dashed border-border px-4 py-10 text-center">
           <p className="font-medium">Noch kein Regal</p>
           <p className="mt-1 text-sm text-muted-foreground">
-            Zuerst Regal anlegen, dann Behälter darunter.
+            Regal anlegen — danach Behälter oder direkt Teile.
           </p>
           <button
             type="button"
@@ -251,8 +320,9 @@ export default function ShelvesPage() {
         </div>
       ) : (
         <ul className="divide-y divide-border/80 overflow-hidden rounded-2xl border border-border/80 bg-card/80">
-          {groups.map(({ shelf, boxes }) => {
+          {groups.map(({ shelf, boxes, parts }) => {
             const open = openShelfId === shelf.id;
+            const itemCount = boxes.length + parts.length;
             return (
               <li key={shelf.id}>
                 <div className="flex items-stretch">
@@ -282,7 +352,7 @@ export default function ShelvesPage() {
                       ) : null}
                     </span>
                     <span className="shrink-0 text-xs text-muted-foreground">
-                      {boxes.length}
+                      {itemCount}
                     </span>
                   </button>
                   <button
@@ -306,11 +376,13 @@ export default function ShelvesPage() {
 
                 {open ? (
                   <div className="border-t border-border/60 bg-muted/20 pb-2">
-                    {boxes.length === 0 ? (
+                    {boxes.length === 0 && parts.length === 0 ? (
                       <p className="px-4 py-3 text-sm text-muted-foreground">
-                        Keine Behälter — einen hinzufügen.
+                        Leer — Behälter oder Teil direkt am Regal hinzufügen.
                       </p>
-                    ) : (
+                    ) : null}
+
+                    {boxes.length > 0 ? (
                       <ul>
                         {boxes.map((box) => (
                           <li key={box.id} className="flex items-stretch">
@@ -350,18 +422,75 @@ export default function ShelvesPage() {
                           </li>
                         ))}
                       </ul>
-                    )}
-                    <div className="px-4 pt-1 pb-1">
+                    ) : null}
+
+                    {parts.length > 0 ? (
+                      <div className="mt-1 border-t border-border/40 pt-1">
+                        <p className="px-4 py-1.5 pl-9 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                          Direkt am Regal
+                        </p>
+                        <ul>
+                          {parts.map((part) => (
+                            <li
+                              key={part.id}
+                              className="flex items-stretch gap-1 px-2 pl-9"
+                            >
+                              <div className="min-w-0 flex-1 px-2 py-2">
+                                <p className="truncate text-sm font-medium">
+                                  {part.name}
+                                </p>
+                                <p className="font-mono text-xs text-amber-800">
+                                  Art.-Nr. {part.sku || "—"}
+                                </p>
+                                <p className="text-xs text-muted-foreground">
+                                  {Number(part.quantity)} {part.unit || "Stk"}
+                                </p>
+                              </div>
+                              <button
+                                type="button"
+                                className="px-2 text-muted-foreground hover:text-foreground"
+                                aria-label={`Bestand ${part.name}`}
+                                onClick={() => setAdjustPart(part)}
+                              >
+                                <SlidersHorizontal className="size-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                className="px-2 text-muted-foreground hover:text-destructive"
+                                aria-label={`Teil ${part.name} löschen`}
+                                disabled={busyId === part.id}
+                                onClick={() => void removePart(part)}
+                              >
+                                <Trash2 className="size-3.5" />
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : null}
+
+                    <div className="flex gap-2 px-4 pt-2 pb-1">
                       <button
                         type="button"
                         className={cn(
                           buttonVariants({ variant: "outline", size: "sm" }),
-                          "w-full",
+                          "flex-1",
                         )}
                         onClick={() => openAddBox(shelf.id)}
                       >
                         <Plus className="size-3.5" />
                         Behälter
+                      </button>
+                      <button
+                        type="button"
+                        className={cn(
+                          buttonVariants({ variant: "outline", size: "sm" }),
+                          "flex-1",
+                        )}
+                        onClick={() => openAddPart(shelf.id)}
+                      >
+                        <Plus className="size-3.5" />
+                        Teil
                       </button>
                     </div>
                   </div>
@@ -371,6 +500,18 @@ export default function ShelvesPage() {
           })}
         </ul>
       )}
+
+      <PartAdjustDialog
+        part={adjustPart}
+        open={!!adjustPart}
+        onOpenChange={(next) => {
+          if (!next) setAdjustPart(null);
+        }}
+        onSaved={() => {
+          setAdjustPart(null);
+          void load();
+        }}
+      />
 
       <Dialog
         open={shelfOpen}
@@ -514,6 +655,87 @@ export default function ShelvesPage() {
                 : editingBoxCode
                   ? "Speichern"
                   : "Hinzufügen"}
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={partOpen}
+        onOpenChange={(next) => {
+          setPartOpen(next);
+          if (!next) setPartShelfId(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Teil am Regal</DialogTitle>
+            <DialogDescription>
+              Ohne Behälter — Artikel liegt direkt auf dem Regal.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="shelf-part-sku">Art.-Nr.</Label>
+              <Input
+                id="shelf-part-sku"
+                value={partSku}
+                onChange={(e) => setPartSku(e.target.value)}
+                placeholder="z. B. 100234"
+                className="font-mono"
+                autoFocus
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="shelf-part-name">Name</Label>
+              <Input
+                id="shelf-part-name"
+                value={partName}
+                onChange={(e) => setPartName(e.target.value)}
+                placeholder="z. B. Filterpatrone"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="shelf-part-qty">Menge</Label>
+                <Input
+                  id="shelf-part-qty"
+                  type="number"
+                  min={0}
+                  step="any"
+                  value={partQty}
+                  onChange={(e) => setPartQty(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="shelf-part-unit">Einheit</Label>
+                <Input
+                  id="shelf-part-unit"
+                  value={partUnit}
+                  onChange={(e) => setPartUnit(e.target.value)}
+                  placeholder="Stk"
+                />
+              </div>
+            </div>
+            {formError ? (
+              <p className="text-sm text-destructive">{formError}</p>
+            ) : null}
+          </div>
+          <DialogFooter>
+            <button
+              type="button"
+              className={cn(buttonVariants({ variant: "outline" }))}
+              onClick={() => setPartOpen(false)}
+            >
+              Abbrechen
+            </button>
+            <button
+              type="button"
+              className={cn(buttonVariants())}
+              disabled={saving || !partName.trim() || !partSku.trim()}
+              onClick={() => void saveShelfPart()}
+            >
+              {saving ? "Speichern…" : "Hinzufügen"}
             </button>
           </DialogFooter>
         </DialogContent>
