@@ -9,6 +9,7 @@ import {
   Plus,
   QrCode,
   SlidersHorizontal,
+  Trash2,
 } from "lucide-react";
 import { PartAdjustDialog } from "@/components/part-adjust-dialog";
 import { QrCodeCard } from "@/components/qr-code-card";
@@ -43,6 +44,7 @@ export default function BoxPage() {
   const [unit, setUnit] = useState("Stk");
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -105,6 +107,35 @@ export default function BoxPage() {
       setFormError(err instanceof Error ? err.message : "Speicherfehler");
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function deletePart(part: Part) {
+    const ok = window.confirm(
+      `Teil „${part.name}“ (Artikel-Nr. ${part.sku || "—"}) wirklich löschen?`,
+    );
+    if (!ok) return;
+    setDeletingId(part.id);
+    setError(null);
+    try {
+      const res = await fetch(`/api/parts/${part.id}`, { method: "DELETE" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Löschen fehlgeschlagen.");
+      setBox((prev) =>
+        prev
+          ? {
+              ...prev,
+              parts: prev.parts.filter((p) => p.id !== part.id),
+              recent_adjustments: prev.recent_adjustments.filter(
+                (a) => a.part_id !== part.id,
+              ),
+            }
+          : prev,
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Löschfehler");
+    } finally {
+      setDeletingId(null);
     }
   }
 
@@ -244,15 +275,28 @@ export default function BoxPage() {
                     {Number(part.quantity)} {part.unit}
                   </p>
                 </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setAdjustPart(part)}
-                >
-                  <SlidersHorizontal data-icon="inline-start" />
-                  Korrektur
-                </Button>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setAdjustPart(part)}
+                  >
+                    <SlidersHorizontal data-icon="inline-start" />
+                    Korrektur
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    className="text-muted-foreground hover:text-destructive"
+                    disabled={deletingId === part.id}
+                    aria-label={`Teil ${part.name} löschen`}
+                    onClick={() => void deletePart(part)}
+                  >
+                    <Trash2 />
+                  </Button>
+                </div>
               </li>
             ))}
           </ul>
