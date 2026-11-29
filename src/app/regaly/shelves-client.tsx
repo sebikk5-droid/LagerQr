@@ -23,6 +23,7 @@ import {
   deleteBox,
   deleteShelf,
   listShelvesWithBoxes,
+  updateBox,
   updateShelf,
 } from "@/lib/inventory";
 import { useOffline } from "@/components/offline-provider";
@@ -44,7 +45,9 @@ export default function ShelvesPage() {
   const [shelfLoc, setShelfLoc] = useState("");
   const [boxOpen, setBoxOpen] = useState(false);
   const [boxShelfId, setBoxShelfId] = useState<string | null>(null);
+  const [editingBoxCode, setEditingBoxCode] = useState<string | null>(null);
   const [boxName, setBoxName] = useState("");
+  const [boxNotes, setBoxNotes] = useState("");
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -120,15 +123,30 @@ export default function ShelvesPage() {
   }
 
   async function saveBox() {
-    if (!boxShelfId || !boxName.trim() || saving) return;
+    if (!boxName.trim() || saving) return;
+    if (!editingBoxCode && !boxShelfId) return;
     setSaving(true);
     setFormError(null);
     try {
-      await createBox({ shelf_id: boxShelfId, name: boxName, notes: "" });
+      if (editingBoxCode) {
+        await updateBox({
+          code: editingBoxCode,
+          name: boxName,
+          notes: boxNotes,
+        });
+      } else if (boxShelfId) {
+        await createBox({
+          shelf_id: boxShelfId,
+          name: boxName,
+          notes: boxNotes,
+        });
+        setOpenShelfId(boxShelfId);
+      }
       setBoxOpen(false);
       setBoxName("");
-      setOpenShelfId(boxShelfId);
+      setBoxNotes("");
       setBoxShelfId(null);
+      setEditingBoxCode(null);
       await load();
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "Speicherfehler");
@@ -171,8 +189,19 @@ export default function ShelvesPage() {
   }
 
   function openAddBox(shelfId: string) {
+    setEditingBoxCode(null);
     setBoxShelfId(shelfId);
     setBoxName("");
+    setBoxNotes("");
+    setFormError(null);
+    setBoxOpen(true);
+  }
+
+  function openEditBox(box: Box) {
+    setEditingBoxCode(box.code);
+    setBoxShelfId(box.shelf_id);
+    setBoxName(box.name);
+    setBoxNotes(box.notes || "");
     setFormError(null);
     setBoxOpen(true);
   }
@@ -303,6 +332,14 @@ export default function ShelvesPage() {
                             </Link>
                             <button
                               type="button"
+                              className="px-2 text-muted-foreground hover:text-foreground"
+                              aria-label={`Behälter ${box.code} umbenennen`}
+                              onClick={() => openEditBox(box)}
+                            >
+                              <Pencil className="size-3.5" />
+                            </button>
+                            <button
+                              type="button"
                               className="px-3 text-muted-foreground hover:text-destructive"
                               aria-label={`Behälter ${box.code} löschen`}
                               disabled={busyId === box.id}
@@ -411,14 +448,21 @@ export default function ShelvesPage() {
         open={boxOpen}
         onOpenChange={(next) => {
           setBoxOpen(next);
-          if (!next) setBoxShelfId(null);
+          if (!next) {
+            setBoxShelfId(null);
+            setEditingBoxCode(null);
+          }
         }}
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Neuer Behälter</DialogTitle>
+            <DialogTitle>
+              {editingBoxCode ? "Behälter bearbeiten" : "Neuer Behälter"}
+            </DialogTitle>
             <DialogDescription>
-              QR-Code wird automatisch vergeben.
+              {editingBoxCode
+                ? `Code ${editingBoxCode} bleibt gleich.`
+                : "QR-Code wird automatisch vergeben."}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 py-3">
@@ -436,6 +480,15 @@ export default function ShelvesPage() {
                     void saveBox();
                   }
                 }}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="box-notes">Notiz (optional)</Label>
+              <Input
+                id="box-notes"
+                value={boxNotes}
+                onChange={(e) => setBoxNotes(e.target.value)}
+                placeholder="z. B. Schrauben"
               />
             </div>
             {formError ? (
@@ -456,7 +509,11 @@ export default function ShelvesPage() {
               disabled={saving || !boxName.trim()}
               onClick={() => void saveBox()}
             >
-              {saving ? "Speichern…" : "Hinzufügen"}
+              {saving
+                ? "Speichern…"
+                : editingBoxCode
+                  ? "Speichern"
+                  : "Hinzufügen"}
             </button>
           </DialogFooter>
         </DialogContent>

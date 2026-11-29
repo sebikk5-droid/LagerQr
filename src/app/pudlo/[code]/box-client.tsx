@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
   ArrowLeft,
   ClipboardList,
+  Pencil,
   Plus,
   QrCode,
   SlidersHorizontal,
@@ -32,6 +33,7 @@ import {
   deleteBox,
   deletePart,
   getBoxByCode,
+  updateBox,
 } from "@/lib/inventory";
 import { useOffline } from "@/components/offline-provider";
 
@@ -47,6 +49,9 @@ export default function BoxPage() {
   const [showQr, setShowQr] = useState(false);
   const [adjustPart, setAdjustPart] = useState<Part | null>(null);
   const [addOpen, setAddOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [editName, setEditName] = useState("");
+  const [editNotes, setEditNotes] = useState("");
   const [partName, setPartName] = useState("");
   const [sku, setSku] = useState("");
   const [quantity, setQuantity] = useState("0");
@@ -112,6 +117,37 @@ export default function BoxPage() {
     }
   }
 
+  function openEditBox() {
+    if (!box) return;
+    setEditName(box.name);
+    setEditNotes(box.notes || "");
+    setFormError(null);
+    setEditOpen(true);
+  }
+
+  async function saveBoxEdit() {
+    if (!box || !editName.trim() || saving) return;
+    setSaving(true);
+    setFormError(null);
+    try {
+      const updated = await updateBox({
+        code: box.code,
+        name: editName,
+        notes: editNotes,
+      });
+      setBox((prev) =>
+        prev
+          ? { ...prev, name: updated.name, notes: updated.notes }
+          : prev,
+      );
+      setEditOpen(false);
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "Speicherfehler");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function removeBox() {
     if (!box) return;
     const ok = window.confirm(
@@ -122,7 +158,7 @@ export default function BoxPage() {
     setError(null);
     try {
       await deleteBox(box.code);
-      router.push(`/regaly/${box.shelf_id}`);
+      router.push(`/regaly?open=${encodeURIComponent(box.shelf_id)}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Löschfehler");
       setDeletingBox(false);
@@ -229,6 +265,14 @@ export default function BoxPage() {
             ) : null}
           </div>
           <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className={cn(buttonVariants({ variant: "outline" }))}
+              onClick={openEditBox}
+            >
+              <Pencil className="size-4" />
+              Umbenennen
+            </button>
             <button
               type="button"
               className={cn(buttonVariants({ variant: "outline" }))}
@@ -356,6 +400,63 @@ export default function BoxPage() {
         }}
         onSaved={onAdjusted}
       />
+
+      <Dialog open={editOpen} onOpenChange={setEditOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Behälter bearbeiten</DialogTitle>
+            <DialogDescription>
+              Code {box.code} bleibt gleich — nur Name und Notiz.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-box-name">Name</Label>
+              <Input
+                id="edit-box-name"
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                autoFocus
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    void saveBoxEdit();
+                  }
+                }}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-box-notes">Notiz</Label>
+              <Textarea
+                id="edit-box-notes"
+                value={editNotes}
+                onChange={(e) => setEditNotes(e.target.value)}
+                rows={2}
+              />
+            </div>
+            {formError ? (
+              <p className="text-sm text-destructive">{formError}</p>
+            ) : null}
+          </div>
+          <DialogFooter>
+            <button
+              type="button"
+              className={cn(buttonVariants({ variant: "outline" }))}
+              onClick={() => setEditOpen(false)}
+            >
+              Abbrechen
+            </button>
+            <button
+              type="button"
+              className={cn(buttonVariants())}
+              disabled={saving || !editName.trim()}
+              onClick={() => void saveBoxEdit()}
+            >
+              {saving ? "Speichern…" : "Speichern"}
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={addOpen} onOpenChange={setAddOpen}>
         <DialogContent>

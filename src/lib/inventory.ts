@@ -227,6 +227,31 @@ export async function createBox(input: {
   return box;
 }
 
+export async function updateBox(input: {
+  code: string;
+  name: string;
+  notes?: string;
+}): Promise<Box> {
+  const db = getLocalDb();
+  const normalized = input.code.trim().toUpperCase();
+  const existing = await db.boxes
+    .filter((b) => b.code.toUpperCase() === normalized)
+    .first();
+  if (!existing) throw new Error("Behälter nicht gefunden.");
+  const box: Box = {
+    ...existing,
+    name: input.name.trim(),
+    notes: input.notes?.trim() ?? "",
+  };
+  await db.boxes.put(box);
+  await tryOnlineRequest(
+    "PATCH",
+    `/api/boxes/${encodeURIComponent(box.code)}`,
+    { name: box.name, notes: box.notes },
+  );
+  return box;
+}
+
 export async function deleteBox(code: string) {
   const db = getLocalDb();
   const normalized = code.trim().toUpperCase();
