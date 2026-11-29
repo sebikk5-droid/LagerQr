@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, Plus, QrCode, Trash2 } from "lucide-react";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -18,10 +18,18 @@ import {
 } from "@/components/ui/dialog";
 import { cn } from "cn";
 import type { Box, Shelf } from "@/lib/types";
+import {
+  createBox,
+  deleteBox,
+  deleteShelf,
+  getShelf,
+} from "@/lib/inventory";
+import { useOffline } from "@/components/offline-provider";
 
 export default function ShelfDetailPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
+  const { lastMessage } = useOffline();
   const id = params.id;
 
   const [shelf, setShelf] = useState<Shelf | null>(null);
@@ -40,11 +48,10 @@ export default function ShelfDetailPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/api/shelves/${id}`);
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Regal nicht gefunden.");
-      setShelf(data.shelf as Shelf);
-      setBoxes(data.boxes as Box[]);
+      const data = await getShelf(id);
+      if (!data) throw new Error("Regal nicht gefunden.");
+      setShelf(data.shelf);
+      setBoxes(data.boxes);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Ladefehler");
     } finally {
@@ -54,9 +61,9 @@ export default function ShelfDetailPage() {
 
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, lastMessage]);
 
-  async function deleteShelf() {
+  async function removeShelf() {
     if (!shelf) return;
     const ok = window.confirm(
       `Regal „${shelf.name}“ wirklich löschen?\nAlle Behälter und Teile darin werden mitgelöscht.`,
@@ -65,9 +72,7 @@ export default function ShelfDetailPage() {
     setDeleting(true);
     setError(null);
     try {
-      const res = await fetch(`/api/shelves/${shelf.id}`, { method: "DELETE" });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "Löschen fehlgeschlagen.");
+      await deleteShelf(shelf.id);
       router.push("/regaly");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Löschfehler");
@@ -75,7 +80,7 @@ export default function ShelfDetailPage() {
     }
   }
 
-  async function deleteBox(box: Box) {
+  async function removeBox(box: Box) {
     const ok = window.confirm(
       `Behälter „${box.name}“ (${box.code}) wirklich löschen?\nAlle Teile darin werden mitgelöscht.`,
     );
@@ -83,11 +88,7 @@ export default function ShelfDetailPage() {
     setDeletingBoxId(box.id);
     setError(null);
     try {
-      const res = await fetch(`/api/boxes/${encodeURIComponent(box.code)}`, {
-        method: "DELETE",
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "Löschen fehlgeschlagen.");
+      await deleteBox(box.code);
       setBoxes((prev) => prev.filter((b) => b.id !== box.id));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Löschfehler");
@@ -96,21 +97,14 @@ export default function ShelfDetailPage() {
     }
   }
 
-  async function createBox(e?: { preventDefault?: () => void }) {
-    e?.preventDefault?.();
+  async function saveBox() {
     if (!name.trim() || saving) return;
     setSaving(true);
     setFormError(null);
     try {
-      const res = await fetch("/api/boxes", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ shelf_id: id, name, notes }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Hinzufügen fehlgeschlagen.");
+      const box = await createBox({ shelf_id: id, name, notes });
       setBoxes((prev) =>
-        [...prev, data as Box].sort((a, b) => a.code.localeCompare(b.code)),
+        [...prev, box].sort((a, b) => a.code.localeCompare(b.code)),
       );
       setOpen(false);
       setName("");
@@ -142,19 +136,24 @@ export default function ShelfDetailPage() {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button
+            <button
               type="button"
-              variant="outline"
+              className={cn(buttonVariants({ variant: "outline" }))}
               disabled={!shelf || deleting}
-              onClick={() => void deleteShelf()}
+              onClick={() => void removeShelf()}
             >
-              <Trash2 data-icon="inline-start" />
+              <Trash2 className="size-4" />
               {deleting ? "Löschen…" : "Löschen"}
-            </Button>
-            <Button type="button" onClick={() => setOpen(true)} disabled={!shelf}>
-              <Plus data-icon="inline-start" />
+            </button>
+            <button
+              type="button"
+              className={cn(buttonVariants())}
+              onClick={() => setOpen(true)}
+              disabled={!shelf}
+            >
+              <Plus className="size-4" />
               Behälter
-            </Button>
+            </button>
           </div>
         </div>
       </div>
@@ -175,8 +174,7 @@ export default function ShelfDetailPage() {
         <div className="rounded-2xl border border-dashed border-border bg-card/50 px-4 py-10 text-center">
           <p className="font-medium">Keine Behälter in diesem Regal</p>
           <p className="mt-1 text-sm text-muted-foreground">
-            Behälter hinzufügen — er bekommt automatisch einen QR-Code (z. B.
-            BOX-A-01).
+            Behälter hinzufügen — er bekommt automatisch einen QR-Code.
           </p>
         </div>
       ) : (
@@ -204,17 +202,18 @@ export default function ShelfDetailPage() {
                   {box.part_count ?? 0} Teile
                 </span>
               </Link>
-              <Button
+              <button
                 type="button"
-                variant="ghost"
-                size="icon"
-                className="my-auto text-muted-foreground hover:text-destructive"
+                className={cn(
+                  buttonVariants({ variant: "ghost", size: "icon" }),
+                  "my-auto text-muted-foreground hover:text-destructive",
+                )}
                 disabled={deletingBoxId === box.id}
                 aria-label={`Behälter ${box.code} löschen`}
-                onClick={() => void deleteBox(box)}
+                onClick={() => void removeBox(box)}
               >
-                <Trash2 />
-              </Button>
+                <Trash2 className="size-4" />
+              </button>
             </li>
           ))}
         </ul>
@@ -265,7 +264,7 @@ export default function ShelfDetailPage() {
               type="button"
               className={cn(buttonVariants())}
               disabled={saving || !name.trim()}
-              onClick={(e) => void createBox(e)}
+              onClick={() => void saveBox()}
             >
               {saving ? "Speichern…" : "Hinzufügen"}
             </button>

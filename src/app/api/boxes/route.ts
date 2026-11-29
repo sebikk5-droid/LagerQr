@@ -5,6 +5,7 @@ import type { Box, Shelf } from "@/lib/types";
 
 export async function POST(request: Request) {
   const body = (await request.json()) as {
+    id?: string;
     shelf_id?: string;
     name?: string;
     notes?: string;
@@ -31,9 +32,13 @@ export async function POST(request: Request) {
     body.code?.trim().toUpperCase() ||
     makeBoxCode(shelf.name, existing.map((r) => r.code));
 
+  const id = body.id?.trim() || newId("box");
+  const byId = await sql<{ id: string }>(`select id from boxes where id = $1`, [
+    id,
+  ]);
   const clash = await sql<{ id: string }>(
-    `select id from boxes where code = $1`,
-    [code],
+    `select id from boxes where code = $1 and id <> $2`,
+    [code, id],
   );
   if (clash.length > 0) {
     return NextResponse.json(
@@ -42,14 +47,21 @@ export async function POST(request: Request) {
     );
   }
 
-  const id = newId("box");
   const notes = body.notes?.trim() ?? "";
-  await sql(
-    `insert into boxes (id, shelf_id, code, name, notes) values ($1, $2, $3, $4, $5)`,
-    [id, shelfId, code, name, notes],
-  );
+  if (byId.length === 0) {
+    await sql(
+      `insert into boxes (id, shelf_id, code, name, notes) values ($1, $2, $3, $4, $5)`,
+      [id, shelfId, code, name, notes],
+    );
+  } else {
+    await sql(
+      `update boxes set shelf_id = $1, code = $2, name = $3, notes = $4 where id = $5`,
+      [shelfId, code, name, notes, id],
+    );
+  }
   const [box] = await sql<Box>(
-    `select b.*, s.name as shelf_name, 0 as part_count
+    `select b.*, s.name as shelf_name,
+            (select count(*)::int from parts p where p.box_id = b.id) as part_count
      from boxes b join shelves s on s.id = b.shelf_id
      where b.id = $1`,
     [id],

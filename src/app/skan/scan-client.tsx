@@ -10,8 +10,8 @@ export default function ScanPage() {
           Behälter scannen
         </h1>
         <p className="text-sm text-muted-foreground">
-          QR-Code scannen oder Code manuell eingeben — der Behälterinhalt öffnet
-          sich.
+          QR-Code scannen oder Code manuell eingeben. Funktioniert auch offline,
+          wenn die Daten schon synchronisiert sind.
         </p>
       </div>
       <div className="rounded-3xl border border-border/80 bg-card/80 p-4 shadow-sm">

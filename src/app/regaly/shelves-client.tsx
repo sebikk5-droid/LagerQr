@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Package, Plus, Trash2 } from "lucide-react";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -16,8 +16,11 @@ import {
 } from "@/components/ui/dialog";
 import { cn } from "cn";
 import type { Shelf } from "@/lib/types";
+import { createShelf, deleteShelf, listShelves } from "@/lib/inventory";
+import { useOffline } from "@/components/offline-provider";
 
 export default function ShelvesPage() {
+  const { lastMessage } = useOffline();
   const [shelves, setShelves] = useState<Shelf[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -32,9 +35,7 @@ export default function ShelvesPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch("/api/shelves");
-      if (!res.ok) throw new Error("Regale konnten nicht geladen werden.");
-      setShelves((await res.json()) as Shelf[]);
+      setShelves(await listShelves());
     } catch (err) {
       setError(err instanceof Error ? err.message : "Ladefehler");
     } finally {
@@ -44,9 +45,9 @@ export default function ShelvesPage() {
 
   useEffect(() => {
     void load();
-  }, []);
+  }, [lastMessage]);
 
-  async function deleteShelf(shelf: Shelf) {
+  async function removeShelf(shelf: Shelf) {
     const ok = window.confirm(
       `Regal „${shelf.name}“ wirklich löschen?\nAlle Behälter und Teile darin werden mitgelöscht.`,
     );
@@ -54,9 +55,7 @@ export default function ShelvesPage() {
     setDeletingId(shelf.id);
     setError(null);
     try {
-      const res = await fetch(`/api/shelves/${shelf.id}`, { method: "DELETE" });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "Löschen fehlgeschlagen.");
+      await deleteShelf(shelf.id);
       setShelves((prev) => prev.filter((s) => s.id !== shelf.id));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Löschfehler");
@@ -65,23 +64,14 @@ export default function ShelvesPage() {
     }
   }
 
-  async function createShelf(e?: { preventDefault?: () => void }) {
-    e?.preventDefault?.();
+  async function saveShelf() {
     if (!name.trim() || saving) return;
     setSaving(true);
     setFormError(null);
     try {
-      const res = await fetch("/api/shelves", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, location }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Hinzufügen fehlgeschlagen.");
+      const shelf = await createShelf({ name, location });
       setShelves((prev) =>
-        [...prev, data as Shelf].sort((a, b) =>
-          a.name.localeCompare(b.name, "de"),
-        ),
+        [...prev, shelf].sort((a, b) => a.name.localeCompare(b.name, "de")),
       );
       setOpen(false);
       setName("");
@@ -104,10 +94,14 @@ export default function ShelvesPage() {
             Lager organisieren: Regal → Behälter mit QR → Teile.
           </p>
         </div>
-        <Button type="button" onClick={() => setOpen(true)}>
-          <Plus data-icon="inline-start" />
+        <button
+          type="button"
+          className={cn(buttonVariants())}
+          onClick={() => setOpen(true)}
+        >
+          <Plus className="size-4" />
           Neues Regal
-        </Button>
+        </button>
       </div>
 
       {error ? (
@@ -151,17 +145,18 @@ export default function ShelvesPage() {
                   {shelf.box_count ?? 0} Beh.
                 </span>
               </Link>
-              <Button
+              <button
                 type="button"
-                variant="ghost"
-                size="icon"
-                className="my-auto text-muted-foreground hover:text-destructive"
+                className={cn(
+                  buttonVariants({ variant: "ghost", size: "icon" }),
+                  "my-auto text-muted-foreground hover:text-destructive",
+                )}
                 disabled={deletingId === shelf.id}
                 aria-label={`Regal ${shelf.name} löschen`}
-                onClick={() => void deleteShelf(shelf)}
+                onClick={() => void removeShelf(shelf)}
               >
-                <Trash2 />
-              </Button>
+                <Trash2 className="size-4" />
+              </button>
             </li>
           ))}
         </ul>
@@ -194,9 +189,9 @@ export default function ShelvesPage() {
                 onChange={(e) => setLocation(e.target.value)}
                 placeholder="z. B. Lager — Rückwand"
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" && name.trim() && !saving) {
+                  if (e.key === "Enter") {
                     e.preventDefault();
-                    void createShelf(e);
+                    void saveShelf();
                   }
                 }}
               />
@@ -217,7 +212,7 @@ export default function ShelvesPage() {
               type="button"
               className={cn(buttonVariants())}
               disabled={saving || !name.trim()}
-              onClick={(e) => void createShelf(e)}
+              onClick={() => void saveShelf()}
             >
               {saving ? "Speichern…" : "Hinzufügen"}
             </button>

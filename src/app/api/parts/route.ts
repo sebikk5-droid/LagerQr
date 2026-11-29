@@ -5,6 +5,7 @@ import type { Part } from "@/lib/types";
 
 export async function POST(request: Request) {
   const body = (await request.json()) as {
+    id?: string;
     box_id?: string;
     name?: string;
     sku?: string;
@@ -42,20 +43,27 @@ export async function POST(request: Request) {
     );
   }
 
-  const id = newId("part");
-  await sql(
-    `insert into parts (id, box_id, name, sku, quantity, unit, notes)
-     values ($1, $2, $3, $4, $5, $6, $7)`,
-    [
-      id,
-      boxId,
-      name,
-      sku,
-      quantity,
-      body.unit?.trim() || "Stk",
-      body.notes?.trim() ?? "",
-    ],
+  const id = body.id?.trim() || newId("part");
+  const existing = await sql<{ id: string }>(
+    `select id from parts where id = $1`,
+    [id],
   );
+  const unit = body.unit?.trim() || "Stk";
+  const notes = body.notes?.trim() ?? "";
+  if (existing.length === 0) {
+    await sql(
+      `insert into parts (id, box_id, name, sku, quantity, unit, notes)
+       values ($1, $2, $3, $4, $5, $6, $7)`,
+      [id, boxId, name, sku, quantity, unit, notes],
+    );
+  } else {
+    await sql(
+      `update parts
+       set box_id = $1, name = $2, sku = $3, quantity = $4, unit = $5, notes = $6, updated_at = now()
+       where id = $7`,
+      [boxId, name, sku, quantity, unit, notes, id],
+    );
+  }
   const [part] = await sql<Part>(`select * from parts where id = $1`, [id]);
   return NextResponse.json(part, { status: 201 });
 }

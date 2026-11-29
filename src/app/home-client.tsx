@@ -6,8 +6,11 @@ import { ArrowRight, Boxes, Package, ScanLine, Sparkles } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "cn";
 import type { Shelf } from "@/lib/types";
+import { listShelves } from "@/lib/inventory";
+import { useOffline } from "@/components/offline-provider";
 
 export default function HomePage() {
+  const { lastMessage } = useOffline();
   const [shelves, setShelves] = useState<Shelf[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -16,9 +19,7 @@ export default function HomePage() {
     let cancelled = false;
     async function load() {
       try {
-        const res = await fetch("/api/shelves");
-        if (!res.ok) throw new Error("Regale konnten nicht geladen werden.");
-        const data = (await res.json()) as Shelf[];
+        const data = await listShelves();
         if (!cancelled) setShelves(data);
       } catch (err) {
         if (!cancelled) {
@@ -32,7 +33,7 @@ export default function HomePage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [lastMessage]);
 
   const boxTotal = shelves.reduce((sum, s) => sum + Number(s.box_count ?? 0), 0);
 
@@ -49,14 +50,14 @@ export default function HomePage() {
         <div className="relative space-y-4">
           <p className="inline-flex items-center gap-1.5 text-sm text-amber-200/90">
             <Sparkles className="size-3.5" />
-            Firmeneigene Inventur
+            Firmeneigene Inventur · auch offline
           </p>
           <h1 className="max-w-xl font-heading text-3xl font-semibold tracking-tight sm:text-4xl">
             Behälter scannen — sofort sehen, was drin ist
           </h1>
           <p className="max-w-lg text-sm leading-relaxed text-slate-200/90 sm:text-base">
-            Jeder Behälter hat einen QR-Code. Nach dem Scan siehst du die Teile
-            und kannst den Bestand sofort korrigieren.
+            Auf dem iPhone: Safari → Teilen → Zum Home-Bildschirm. Offline
+            speichern, später synchronisieren.
           </p>
           <div className="flex flex-wrap gap-2 pt-1">
             <Link

@@ -1,0 +1,343 @@
+"use client";
+
+import { getLocalDb, type OutboxItem } from "@/lib/local-db";
+import { makeBoxCode, newId } from "@/lib/ids";
+import type { Adjustment, Box, BoxDetail, Part, Shelf } from "@/lib/types";
+
+function nowIso() {
+  return new Date().toISOString();
+}
+
+function online() {
+  return typeof navigator !== "undefined" && navigator.onLine;
+}
+
+async function enqueue(
+  method: OutboxItem["method"],
+  path: string,
+  body?: unknown,
+) {
+  const db = getLocalDb();
+  await db.outbox.add({
+    id: newId("out"),
+    method,
+    path,
+    body,
+    created_at: nowIso(),
+  });
+}
+
+async function tryOnlineRequest(
+  method: OutboxItem["method"],
+  path: string,
+  body?: unknown,
+) {
+  if (!online()) {
+    await enqueue(method, path, body);
+    return { ok: false as const, queued: true as const };
+  }
+  try {
+    const res = await fetch(path, {
+      method,
+      headers: body ? { "Content-Type": "application/json" } : undefined,
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    if (!res.ok) {
+      await enqueue(method, path, body);
+      return { ok: false as const, queued: true as const };
+    }
+    const data = res.status === 204 ? null : await res.json().catch(() => null);
+    return { ok: true as const, data };
+  } catch {
+    await enqueue(method, path, body);
+    return { ok: false as const, queued: true as const };
+  }
+}
+
+export async function listShelves(): Promise<Shelf[]> {
+  const db = getLocalDb();
+  const shelves = await db.shelves.toArray();
+  const withCounts = await Promise.all(
+    shelves.map(async (shelf) => ({
+      ...shelf,
+      box_count: await db.boxes.where("shelf_id").equals(shelf.id).count(),
+    })),
+  );
+  return withCounts.sort((a, b) => a.name.localeCompare(b.name, "de"));
+}
+
+export async function getShelf(id: string) {
+  const db = getLocalDb();
+  const shelf = await db.shelves.get(id);
+  if (!shelf) return null;
+  const boxes = await db.boxes.where("shelf_id").equals(id).toArray();
+  const withCounts = await Promise.all(
+    boxes.map(async (box) => ({
+      ...box,
+      part_count: await db.parts.where("box_id").equals(box.id).count(),
+    })),
+  );
+  withCounts.sort((a, b) => a.code.localeCompare(b.code));
+  return {
+    shelf: {
+      ...shelf,
+      box_count: withCounts.length,
+    },
+    boxes: withCounts,
+  };
+}
+
+export async function getBoxByCode(code: string): Promise<BoxDetail | null> {
+  const db = getLocalDb();
+  const normalized = code.trim().toUpperCase();
+  const box = await db.boxes
+    .filter((b) => b.code.toUpperCase() === normalized)
+    .first();
+  if (!box) return null;
+  const shelf = await db.shelves.get(box.shelf_id);
+  const parts = (await db.parts.where("box_id").equals(box.id).toArray()).sort(
+    (a, b) => a.name.localeCompare(b.name, "de"),
+  );
+  const partIds = new Set(parts.map((p) => p.id));
+  const recent_adjustments = (await db.adjustments.toArray())
+    .filter((a) => partIds.has(a.part_id))
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .slice(0, 20)
+    .map((a) => ({
+      ...a,
+      part_name: parts.find((p) => p.id === a.part_id)?.name,
+    }));
+  return {
+    ...box,
+    shelf_name: shelf?.name,
+    parts,
+    recent_adjustments,
+  };
+}
+
+export async function createShelf(input: {
+  name: string;
+  location?: string;
+}): Promise<Shelf> {
+  const db = getLocalDb();
+  const shelf: Shelf = {
+    id: newId("shelf"),
+    name: input.name.trim(),
+    location: input.location?.trim() ?? "",
+    created_at: nowIso(),
+    box_count: 0,
+  };
+  await db.shelves.put(shelf);
+  await tryOnlineRequest("POST", "/api/shelves", {
+    id: shelf.id,
+    name: shelf.name,
+    location: shelf.location,
+  });
+  return shelf;
+}
+
+export async function deleteShelf(id: string) {
+  const db = getLocalDb();
+  const boxes = await db.boxes.where("shelf_id").equals(id).toArray();
+  for (const box of boxes) {
+    const parts = await db.parts.where("box_id").equals(box.id).toArray();
+    for (const part of parts) {
+      await db.adjustments.where("part_id").equals(part.id).delete();
+    }
+    await db.parts.where("box_id").equals(box.id).delete();
+  }
+  await db.boxes.where("shelf_id").equals(id).delete();
+  await db.shelves.delete(id);
+  await tryOnlineRequest("DELETE", `/api/shelves/${id}`);
+}
+
+export async function createBox(input: {
+  shelf_id: string;
+  name: string;
+  notes?: string;
+}): Promise<Box> {
+  const db = getLocalDb();
+  const shelf = await db.shelves.get(input.shelf_id);
+  if (!shelf) throw new Error("Regal nicht gefunden.");
+  const existing = await db.boxes.toArray();
+  const code = makeBoxCode(
+    shelf.name,
+    existing.map((b) => b.code),
+  );
+  const box: Box = {
+    id: newId("box"),
+    shelf_id: input.shelf_id,
+    code,
+    name: input.name.trim(),
+    notes: input.notes?.trim() ?? "",
+    created_at: nowIso(),
+    shelf_name: shelf.name,
+    part_count: 0,
+  };
+  await db.boxes.put(box);
+  await tryOnlineRequest("POST", "/api/boxes", {
+    id: box.id,
+    shelf_id: box.shelf_id,
+    code: box.code,
+    name: box.name,
+    notes: box.notes,
+  });
+  return box;
+}
+
+export async function deleteBox(code: string) {
+  const db = getLocalDb();
+  const normalized = code.trim().toUpperCase();
+  const box = await db.boxes
+    .filter((b) => b.code.toUpperCase() === normalized)
+    .first();
+  if (!box) throw new Error("Behälter nicht gefunden.");
+  const parts = await db.parts.where("box_id").equals(box.id).toArray();
+  for (const part of parts) {
+    await db.adjustments.where("part_id").equals(part.id).delete();
+  }
+  await db.parts.where("box_id").equals(box.id).delete();
+  await db.boxes.delete(box.id);
+  await tryOnlineRequest("DELETE", `/api/boxes/${encodeURIComponent(box.code)}`);
+}
+
+export async function createPart(input: {
+  box_id: string;
+  name: string;
+  sku: string;
+  quantity?: number;
+  unit?: string;
+  notes?: string;
+}): Promise<Part> {
+  const db = getLocalDb();
+  const part: Part = {
+    id: newId("part"),
+    box_id: input.box_id,
+    name: input.name.trim(),
+    sku: input.sku.trim(),
+    quantity: Number(input.quantity ?? 0),
+    unit: input.unit?.trim() || "Stk",
+    notes: input.notes?.trim() ?? "",
+    updated_at: nowIso(),
+  };
+  await db.parts.put(part);
+  await tryOnlineRequest("POST", "/api/parts", {
+    id: part.id,
+    box_id: part.box_id,
+    name: part.name,
+    sku: part.sku,
+    quantity: part.quantity,
+    unit: part.unit,
+    notes: part.notes,
+  });
+  return part;
+}
+
+export async function adjustPart(input: {
+  id: string;
+  quantity: number;
+  adjustment_note?: string;
+}): Promise<Part> {
+  const db = getLocalDb();
+  const part = await db.parts.get(input.id);
+  if (!part) throw new Error("Teil nicht gefunden.");
+  const next = Number(input.quantity);
+  if (Number.isNaN(next) || next < 0) throw new Error("Ungültige Menge.");
+  if (next !== Number(part.quantity)) {
+    const adj: Adjustment = {
+      id: newId("adj"),
+      part_id: part.id,
+      old_quantity: Number(part.quantity),
+      new_quantity: next,
+      note: input.adjustment_note?.trim() || "Bestandskorrektur",
+      created_at: nowIso(),
+      part_name: part.name,
+    };
+    await db.adjustments.put(adj);
+  }
+  const updated: Part = { ...part, quantity: next, updated_at: nowIso() };
+  await db.parts.put(updated);
+  await tryOnlineRequest("PATCH", `/api/parts/${part.id}`, {
+    quantity: next,
+    adjustment_note: input.adjustment_note?.trim() || "Bestandskorrektur",
+  });
+  return updated;
+}
+
+export async function deletePart(id: string) {
+  const db = getLocalDb();
+  await db.adjustments.where("part_id").equals(id).delete();
+  await db.parts.delete(id);
+  await tryOnlineRequest("DELETE", `/api/parts/${id}`);
+}
+
+export async function syncNow(): Promise<{
+  pulled: boolean;
+  flushed: number;
+  offline: boolean;
+}> {
+  const db = getLocalDb();
+  if (!online()) {
+    return { pulled: false, flushed: 0, offline: true };
+  }
+
+  let flushed = 0;
+  const queued = await db.outbox.orderBy("created_at").toArray();
+  for (const item of queued) {
+    try {
+      const res = await fetch(item.path, {
+        method: item.method,
+        headers: item.body
+          ? { "Content-Type": "application/json" }
+          : undefined,
+        body: item.body ? JSON.stringify(item.body) : undefined,
+      });
+      if (res.ok || res.status === 404 || res.status === 409) {
+        await db.outbox.delete(item.id);
+        flushed += 1;
+      }
+    } catch {
+      break;
+    }
+  }
+
+  try {
+    const res = await fetch("/api/sync");
+    if (!res.ok) return { pulled: false, flushed, offline: false };
+    const data = (await res.json()) as {
+      shelves: Shelf[];
+      boxes: Box[];
+      parts: Part[];
+      adjustments: Adjustment[];
+    };
+    await db.transaction(
+      "rw",
+      db.shelves,
+      db.boxes,
+      db.parts,
+      db.adjustments,
+      async () => {
+        await db.shelves.clear();
+        await db.boxes.clear();
+        await db.parts.clear();
+        await db.adjustments.clear();
+        await db.shelves.bulkPut(data.shelves);
+        await db.boxes.bulkPut(data.boxes);
+        await db.parts.bulkPut(
+          data.parts.map((p) => ({ ...p, quantity: Number(p.quantity) })),
+        );
+        await db.adjustments.bulkPut(
+          data.adjustments.map((a) => ({
+            ...a,
+            old_quantity: Number(a.old_quantity),
+            new_quantity: Number(a.new_quantity),
+          })),
+        );
+      },
+    );
+    await db.meta.put({ key: "last_sync", value: nowIso() });
+    return { pulled: true, flushed, offline: false };
+  } catch {
+    return { pulled: false, flushed, offline: false };
+  }
+}

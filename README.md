@@ -24,6 +24,14 @@ Lokal: Daten in PGlite mit Beispiellager. Nach Server-Neustart kommt der Seed zu
 
 Bei Publish in Cursor erhält die App eine eigene Postgres-Datenbank (`cursor-app.json`).
 
+## Offline / iPhone
+
+1. App einmal **online** öffnen und synchronisieren.
+2. Safari → Teilen → **Zum Home-Bildschirm**.
+3. Offline: Bestände lokal speichern; später **Sync**.
+
+Daten liegen im Browser (IndexedDB) und werden mit dem Server abgeglichen.
+
 ## Typischer Ablauf
 
 1. **Regale** öffnen und Regal anlegen.

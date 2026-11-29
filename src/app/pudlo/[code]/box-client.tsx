@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { PartAdjustDialog } from "@/components/part-adjust-dialog";
 import { QrCodeCard } from "@/components/qr-code-card";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -27,10 +27,18 @@ import {
 } from "@/components/ui/dialog";
 import { cn } from "cn";
 import type { BoxDetail, Part } from "@/lib/types";
+import {
+  createPart,
+  deleteBox,
+  deletePart,
+  getBoxByCode,
+} from "@/lib/inventory";
+import { useOffline } from "@/components/offline-provider";
 
 export default function BoxPage() {
   const params = useParams<{ code: string }>();
   const router = useRouter();
+  const { lastMessage } = useOffline();
   const code = decodeURIComponent(params.code);
 
   const [box, setBox] = useState<BoxDetail | null>(null);
@@ -53,10 +61,9 @@ export default function BoxPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/api/boxes/${encodeURIComponent(code)}`);
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Behälter nicht gefunden.");
-      setBox(data as BoxDetail);
+      const data = await getBoxByCode(code);
+      if (!data) throw new Error("Behälter nicht gefunden.");
+      setBox(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Ladefehler");
       setBox(null);
@@ -67,33 +74,26 @@ export default function BoxPage() {
 
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, lastMessage]);
 
-  async function addPart(e?: { preventDefault?: () => void }) {
-    e?.preventDefault?.();
+  async function savePart() {
     if (!box || !partName.trim() || !sku.trim() || saving) return;
     setSaving(true);
     setFormError(null);
     try {
-      const res = await fetch("/api/parts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          box_id: box.id,
-          name: partName,
-          sku,
-          quantity: Number(quantity),
-          unit,
-          notes,
-        }),
+      const part = await createPart({
+        box_id: box.id,
+        name: partName,
+        sku,
+        quantity: Number(quantity),
+        unit,
+        notes,
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Hinzufügen fehlgeschlagen.");
       setBox((prev) =>
         prev
           ? {
               ...prev,
-              parts: [...prev.parts, data as Part].sort((a, b) =>
+              parts: [...prev.parts, part].sort((a, b) =>
                 a.name.localeCompare(b.name, "de"),
               ),
             }
@@ -112,7 +112,7 @@ export default function BoxPage() {
     }
   }
 
-  async function deleteBox() {
+  async function removeBox() {
     if (!box) return;
     const ok = window.confirm(
       `Behälter „${box.name}“ (${box.code}) wirklich löschen?\nAlle Teile darin werden mitgelöscht.`,
@@ -121,11 +121,7 @@ export default function BoxPage() {
     setDeletingBox(true);
     setError(null);
     try {
-      const res = await fetch(`/api/boxes/${encodeURIComponent(box.code)}`, {
-        method: "DELETE",
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "Löschen fehlgeschlagen.");
+      await deleteBox(box.code);
       router.push(`/regaly/${box.shelf_id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Löschfehler");
@@ -133,7 +129,7 @@ export default function BoxPage() {
     }
   }
 
-  async function deletePart(part: Part) {
+  async function removePart(part: Part) {
     const ok = window.confirm(
       `Teil „${part.name}“ (Artikel-Nr. ${part.sku || "—"}) wirklich löschen?`,
     );
@@ -141,9 +137,7 @@ export default function BoxPage() {
     setDeletingId(part.id);
     setError(null);
     try {
-      const res = await fetch(`/api/parts/${part.id}`, { method: "DELETE" });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "Löschen fehlgeschlagen.");
+      await deletePart(part.id);
       setBox((prev) =>
         prev
           ? {
@@ -168,20 +162,6 @@ export default function BoxPage() {
       return {
         ...prev,
         parts: prev.parts.map((p) => (p.id === updated.id ? updated : p)),
-        recent_adjustments: [
-          {
-            id: `local-${Date.now()}`,
-            part_id: updated.id,
-            old_quantity: Number(
-              prev.parts.find((p) => p.id === updated.id)?.quantity ?? 0,
-            ),
-            new_quantity: Number(updated.quantity),
-            note: "Bestandskorrektur",
-            created_at: new Date().toISOString(),
-            part_name: updated.name,
-          },
-          ...prev.recent_adjustments,
-        ].slice(0, 20),
       };
     });
     void load();
@@ -213,7 +193,7 @@ export default function BoxPage() {
           </p>
           <p className="mt-1 text-sm text-muted-foreground">
             Prüfe den Code <span className="font-mono">{code}</span> oder scanne
-            erneut.
+            erneut. Offline? Zuerst online synchronisieren.
           </p>
           <Link
             href="/skan"
@@ -249,30 +229,40 @@ export default function BoxPage() {
             ) : null}
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button
+            <button
               type="button"
-              variant="outline"
+              className={cn(buttonVariants({ variant: "outline" }))}
               onClick={() => setShowQr((v) => !v)}
             >
-              <QrCode data-icon="inline-start" />
+              <QrCode className="size-4" />
               {showQr ? "QR ausblenden" : "QR anzeigen"}
-            </Button>
-            <Button
+            </button>
+            <button
               type="button"
-              variant="outline"
+              className={cn(buttonVariants({ variant: "outline" }))}
               disabled={deletingBox}
-              onClick={() => void deleteBox()}
+              onClick={() => void removeBox()}
             >
-              <Trash2 data-icon="inline-start" />
+              <Trash2 className="size-4" />
               {deletingBox ? "Löschen…" : "Löschen"}
-            </Button>
-            <Button type="button" onClick={() => setAddOpen(true)}>
-              <Plus data-icon="inline-start" />
+            </button>
+            <button
+              type="button"
+              className={cn(buttonVariants())}
+              onClick={() => setAddOpen(true)}
+            >
+              <Plus className="size-4" />
               Teil
-            </Button>
+            </button>
           </div>
         </div>
       </div>
+
+      {error ? (
+        <p className="rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          {error}
+        </p>
+      ) : null}
 
       {showQr ? (
         <QrCodeCard code={box.code} name={box.name} shelfName={box.shelf_name} />
@@ -308,26 +298,26 @@ export default function BoxPage() {
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">
-                  <Button
+                  <button
                     type="button"
-                    variant="outline"
-                    size="sm"
+                    className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
                     onClick={() => setAdjustPart(part)}
                   >
-                    <SlidersHorizontal data-icon="inline-start" />
+                    <SlidersHorizontal className="size-3.5" />
                     Korrektur
-                  </Button>
-                  <Button
+                  </button>
+                  <button
                     type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    className="text-muted-foreground hover:text-destructive"
+                    className={cn(
+                      buttonVariants({ variant: "ghost", size: "icon-sm" }),
+                      "text-muted-foreground hover:text-destructive",
+                    )}
                     disabled={deletingId === part.id}
                     aria-label={`Teil ${part.name} löschen`}
-                    onClick={() => void deletePart(part)}
+                    onClick={() => void removePart(part)}
                   >
-                    <Trash2 />
-                  </Button>
+                    <Trash2 className="size-4" />
+                  </button>
                 </div>
               </li>
             ))}
@@ -441,7 +431,7 @@ export default function BoxPage() {
               type="button"
               className={cn(buttonVariants())}
               disabled={saving || !partName.trim() || !sku.trim()}
-              onClick={(e) => void addPart(e)}
+              onClick={() => void savePart()}
             >
               {saving ? "Speichern…" : "Hinzufügen"}
             </button>

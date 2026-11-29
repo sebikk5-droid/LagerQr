@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { Part } from "@/lib/types";
-import { Button } from "@/components/ui/button";
+import { adjustPart } from "@/lib/inventory";
 import {
   Dialog,
   DialogContent,
@@ -15,6 +15,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Minus, Plus } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "cn";
 
 type Props = {
   part: Part | null;
@@ -43,17 +45,12 @@ export function PartAdjustDialog({ part, open, onOpenChange, onSaved }: Props) {
     setSaving(true);
     setError(null);
     try {
-      const res = await fetch(`/api/parts/${part.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          quantity,
-          adjustment_note: note.trim() || "Bestandskorrektur",
-        }),
+      const updated = await adjustPart({
+        id: part.id,
+        quantity,
+        adjustment_note: note.trim() || "Bestandskorrektur",
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Speichern fehlgeschlagen.");
-      onSaved(data as Part);
+      onSaved(updated);
       onOpenChange(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Speicherfehler");
@@ -86,15 +83,14 @@ export function PartAdjustDialog({ part, open, onOpenChange, onSaved }: Props) {
             <div className="space-y-1.5">
               <Label htmlFor="qty">Neue Menge</Label>
               <div className="flex items-center gap-2">
-                <Button
+                <button
                   type="button"
-                  variant="outline"
-                  size="icon"
+                  className={cn(buttonVariants({ variant: "outline", size: "icon" }))}
                   onClick={() => setQuantity((q) => Math.max(0, q - 1))}
                   aria-label="Verringern"
                 >
-                  <Minus />
-                </Button>
+                  <Minus className="size-4" />
+                </button>
                 <Input
                   id="qty"
                   type="number"
@@ -104,15 +100,14 @@ export function PartAdjustDialog({ part, open, onOpenChange, onSaved }: Props) {
                   onChange={(e) => setQuantity(Number(e.target.value))}
                   className="text-center font-mono text-lg"
                 />
-                <Button
+                <button
                   type="button"
-                  variant="outline"
-                  size="icon"
+                  className={cn(buttonVariants({ variant: "outline", size: "icon" }))}
                   onClick={() => setQuantity((q) => q + 1)}
                   aria-label="Erhöhen"
                 >
-                  <Plus />
-                </Button>
+                  <Plus className="size-4" />
+                </button>
               </div>
             </div>
 
@@ -127,23 +122,21 @@ export function PartAdjustDialog({ part, open, onOpenChange, onSaved }: Props) {
               />
             </div>
 
-            {error ? (
-              <p className="text-sm text-destructive">{error}</p>
-            ) : null}
+            {error ? <p className="text-sm text-destructive">{error}</p> : null}
           </div>
         ) : null}
 
         <DialogFooter>
           <button
             type="button"
-            className="inline-flex h-8 items-center justify-center rounded-lg border border-border bg-background px-2.5 text-sm font-medium hover:bg-muted"
+            className={cn(buttonVariants({ variant: "outline" }))}
             onClick={() => onOpenChange(false)}
           >
             Abbrechen
           </button>
           <button
             type="button"
-            className="inline-flex h-8 items-center justify-center rounded-lg bg-primary px-2.5 text-sm font-medium text-primary-foreground hover:bg-primary/80 disabled:opacity-50"
+            className={cn(buttonVariants())}
             disabled={saving || !part}
             onClick={() => void save()}
           >
