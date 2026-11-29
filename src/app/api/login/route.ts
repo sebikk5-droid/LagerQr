@@ -4,8 +4,8 @@ import {
   accessTokenForPin,
   getAccessPin,
   isPinConfigured,
-  isUsingFallbackPin,
   pinMatches,
+  safeInternalPath,
 } from "@/lib/access";
 
 const attempts = new Map<string, { count: number; resetAt: number }>();
@@ -30,10 +30,8 @@ function rateLimited(key: string): boolean {
 }
 
 export async function GET() {
-  return NextResponse.json({
-    configured: isPinConfigured(),
-    fallbackPin: isUsingFallbackPin(),
-  });
+  // Do not reveal whether a fallback or secret is configured.
+  return NextResponse.json({ ok: true });
 }
 
 export async function POST(request: Request) {
@@ -52,13 +50,19 @@ export async function POST(request: Request) {
     );
   }
 
-  const body = (await request.json().catch(() => ({}))) as { pin?: string };
+  const body = (await request.json().catch(() => ({}))) as {
+    pin?: string;
+    next?: string;
+  };
   const pin = body.pin?.trim() ?? "";
   if (!(await pinMatches(pin))) {
     return NextResponse.json({ error: "Falscher PIN." }, { status: 401 });
   }
 
-  const response = NextResponse.json({ ok: true });
+  const response = NextResponse.json({
+    ok: true,
+    next: safeInternalPath(body.next),
+  });
   response.cookies.set(ACCESS_COOKIE, await accessTokenForPin(getAccessPin()), {
     httpOnly: true,
     sameSite: "lax",

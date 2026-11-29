@@ -1,21 +1,30 @@
 export const ACCESS_COOKIE = "lagerqr_access";
 
 /**
- * Shared firm PIN. Prefer APP_ACCESS_PIN from Cursor secrets.
- * When unset (declined or not yet added), fall back to 1234 so the app stays usable.
+ * Shared firm PIN from APP_ACCESS_PIN only.
+ * No shipped default — fail closed when the secret is unset.
  */
 export function getAccessPin(): string {
-  const fromEnv = process.env.APP_ACCESS_PIN?.trim();
-  if (fromEnv) return fromEnv;
-  return "1234";
-}
-
-export function isUsingFallbackPin(): boolean {
-  return !process.env.APP_ACCESS_PIN?.trim();
+  return process.env.APP_ACCESS_PIN?.trim() ?? "";
 }
 
 export function isPinConfigured(): boolean {
   return getAccessPin().length > 0;
+}
+
+/** Only same-origin relative paths; blocks //evil.example open redirects. */
+export function safeInternalPath(next: string | null | undefined): string {
+  if (!next) return "/";
+  let value = next.trim();
+  try {
+    value = decodeURIComponent(value);
+  } catch {
+    return "/";
+  }
+  if (!value.startsWith("/")) return "/";
+  if (value.startsWith("//") || value.startsWith("/\\")) return "/";
+  if (value.includes("://") || value.includes("\\")) return "/";
+  return value;
 }
 
 function toHex(buffer: ArrayBuffer): string {

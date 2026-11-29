@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,21 +8,27 @@ import { Label } from "@/components/ui/label";
 import { cn } from "cn";
 import { KeyRound } from "lucide-react";
 
+function safeInternalPath(next: string | null): string {
+  if (!next) return "/";
+  let value = next.trim();
+  try {
+    value = decodeURIComponent(value);
+  } catch {
+    return "/";
+  }
+  if (!value.startsWith("/")) return "/";
+  if (value.startsWith("//") || value.startsWith("/\\")) return "/";
+  if (value.includes("://") || value.includes("\\")) return "/";
+  return value;
+}
+
 function LoginForm() {
   const router = useRouter();
   const search = useSearchParams();
-  const next = search.get("next") || "/";
+  const next = safeInternalPath(search.get("next"));
   const [pin, setPin] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [fallback, setFallback] = useState(false);
-
-  useEffect(() => {
-    void fetch("/api/login")
-      .then((r) => r.json())
-      .then((d: { fallbackPin?: boolean }) => setFallback(!!d.fallbackPin))
-      .catch(() => undefined);
-  }, []);
 
   async function submit() {
     if (!pin.trim() || saving) return;
@@ -32,11 +38,14 @@ function LoginForm() {
       const res = await fetch("/api/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pin }),
+        body: JSON.stringify({ pin, next }),
       });
-      const data = await res.json().catch(() => ({}));
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        next?: string;
+      };
       if (!res.ok) throw new Error(data.error || "Login fehlgeschlagen.");
-      router.replace(next.startsWith("/") ? next : "/");
+      router.replace(safeInternalPath(data.next ?? next));
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Fehler");
@@ -77,12 +86,6 @@ function LoginForm() {
             className="text-center font-mono text-lg tracking-widest"
           />
         </div>
-        {fallback ? (
-          <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
-            Demo-PIN lokal: <span className="font-mono font-semibold">1234</span>
-            . In Cursor Secrets setze <span className="font-mono">APP_ACCESS_PIN</span>.
-          </p>
-        ) : null}
         {error ? <p className="text-sm text-destructive">{error}</p> : null}
         <button
           type="button"
