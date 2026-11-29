@@ -2,7 +2,14 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowRight, Boxes, Package, ScanLine, Sparkles } from "lucide-react";
+import {
+  ArrowRight,
+  Boxes,
+  Download,
+  Package,
+  ScanLine,
+  Sparkles,
+} from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "cn";
 import type { Shelf } from "@/lib/types";
@@ -14,6 +21,8 @@ export default function HomePage() {
   const [shelves, setShelves] = useState<Shelf[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [exportMsg, setExportMsg] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -93,6 +102,51 @@ export default function HomePage() {
           className="col-span-2 sm:col-span-1"
           href="/skan"
         />
+      </section>
+
+      <section className="rounded-2xl border border-border/80 bg-card/70 px-4 py-4 space-y-2">
+        <h2 className="text-lg font-semibold tracking-tight">Datensicherung</h2>
+        <p className="text-sm text-muted-foreground">
+          Kopie der Cloud-Daten als JSON-Datei auf dieses Gerät speichern.
+        </p>
+        <button
+          type="button"
+          className={cn(buttonVariants({ variant: "outline" }))}
+          disabled={exporting}
+          onClick={() => {
+            void (async () => {
+              setExporting(true);
+              setExportMsg(null);
+              try {
+                const res = await fetch("/api/export");
+                if (!res.ok) {
+                  throw new Error("Backup fehlgeschlagen — bitte neu anmelden.");
+                }
+                const blob = await res.blob();
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                const stamp = new Date().toISOString().slice(0, 10);
+                a.href = url;
+                a.download = `lagerqr-backup-${stamp}.json`;
+                a.click();
+                URL.revokeObjectURL(url);
+                setExportMsg("Backup gespeichert.");
+              } catch (err) {
+                setExportMsg(
+                  err instanceof Error ? err.message : "Backup fehlgeschlagen.",
+                );
+              } finally {
+                setExporting(false);
+              }
+            })();
+          }}
+        >
+          <Download data-icon="inline-start" />
+          {exporting ? "Wird geladen…" : "Backup herunterladen"}
+        </button>
+        {exportMsg ? (
+          <p className="text-xs text-muted-foreground">{exportMsg}</p>
+        ) : null}
       </section>
 
       <section className="space-y-3">

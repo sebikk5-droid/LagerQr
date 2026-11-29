@@ -23,6 +23,8 @@ App auf Port **3847**: [http://localhost:3847](http://localhost:3847).
 Lokal: Daten in PGlite mit Beispiellager. Nach Server-Neustart kommt der Seed zurück.
 
 Bei Publish in Cursor erhält die App eine eigene Postgres-Datenbank (`cursor-app.json`).
+Einen direkten Datenbank-Zugang gibt es nicht — im Startbildschirm kannst du ein
+**Backup herunterladen** (JSON-Kopie aller Regale, Behälter, Teile).
 
 ## Offline / iPhone
 
