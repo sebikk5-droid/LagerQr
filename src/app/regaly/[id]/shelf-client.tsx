@@ -33,6 +33,7 @@ export default function ShelfDetailPage() {
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [deletingBoxId, setDeletingBoxId] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -71,6 +72,27 @@ export default function ShelfDetailPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : "Löschfehler");
       setDeleting(false);
+    }
+  }
+
+  async function deleteBox(box: Box) {
+    const ok = window.confirm(
+      `Behälter „${box.name}“ (${box.code}) wirklich löschen?\nAlle Teile darin werden mitgelöscht.`,
+    );
+    if (!ok) return;
+    setDeletingBoxId(box.id);
+    setError(null);
+    try {
+      const res = await fetch(`/api/boxes/${encodeURIComponent(box.code)}`, {
+        method: "DELETE",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Löschen fehlgeschlagen.");
+      setBoxes((prev) => prev.filter((b) => b.id !== box.id));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Löschfehler");
+    } finally {
+      setDeletingBoxId(null);
     }
   }
 
@@ -159,12 +181,15 @@ export default function ShelfDetailPage() {
       ) : (
         <ul className="space-y-2">
           {boxes.map((box) => (
-            <li key={box.id}>
+            <li
+              key={box.id}
+              className="flex items-stretch gap-2 rounded-2xl border border-border/80 bg-card/80 pr-2 transition hover:border-primary/30 hover:bg-card"
+            >
               <Link
                 href={`/pudlo/${encodeURIComponent(box.code)}`}
-                className="flex items-center justify-between gap-3 rounded-2xl border border-border/80 bg-card/80 px-4 py-3 transition hover:border-primary/30 hover:bg-card"
+                className="flex min-w-0 flex-1 items-center justify-between gap-3 px-4 py-3"
               >
-                <div>
+                <div className="min-w-0">
                   <p className="font-mono text-sm font-semibold tracking-wide text-amber-800">
                     {box.code}
                   </p>
@@ -173,11 +198,22 @@ export default function ShelfDetailPage() {
                     <p className="text-sm text-muted-foreground">{box.notes}</p>
                   ) : null}
                 </div>
-                <span className="inline-flex items-center gap-1 rounded-lg bg-muted px-2 py-1 text-xs font-medium text-muted-foreground">
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-muted px-2 py-1 text-xs font-medium text-muted-foreground">
                   <QrCode className="size-3.5" />
                   {box.part_count ?? 0} Teile
                 </span>
               </Link>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="my-auto text-muted-foreground hover:text-destructive"
+                disabled={deletingBoxId === box.id}
+                aria-label={`Behälter ${box.code} löschen`}
+                onClick={() => void deleteBox(box)}
+              >
+                <Trash2 />
+              </Button>
             </li>
           ))}
         </ul>

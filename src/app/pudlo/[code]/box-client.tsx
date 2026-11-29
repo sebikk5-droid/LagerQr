@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import {
   ArrowLeft,
@@ -30,6 +30,7 @@ import type { BoxDetail, Part } from "@/lib/types";
 
 export default function BoxPage() {
   const params = useParams<{ code: string }>();
+  const router = useRouter();
   const code = decodeURIComponent(params.code);
 
   const [box, setBox] = useState<BoxDetail | null>(null);
@@ -45,6 +46,7 @@ export default function BoxPage() {
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deletingBox, setDeletingBox] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -107,6 +109,27 @@ export default function BoxPage() {
       setFormError(err instanceof Error ? err.message : "Speicherfehler");
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function deleteBox() {
+    if (!box) return;
+    const ok = window.confirm(
+      `Behälter „${box.name}“ (${box.code}) wirklich löschen?\nAlle Teile darin werden mitgelöscht.`,
+    );
+    if (!ok) return;
+    setDeletingBox(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/boxes/${encodeURIComponent(box.code)}`, {
+        method: "DELETE",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Löschen fehlgeschlagen.");
+      router.push(`/regaly/${box.shelf_id}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Löschfehler");
+      setDeletingBox(false);
     }
   }
 
@@ -233,6 +256,15 @@ export default function BoxPage() {
             >
               <QrCode data-icon="inline-start" />
               {showQr ? "QR ausblenden" : "QR anzeigen"}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={deletingBox}
+              onClick={() => void deleteBox()}
+            >
+              <Trash2 data-icon="inline-start" />
+              {deletingBox ? "Löschen…" : "Löschen"}
             </Button>
             <Button type="button" onClick={() => setAddOpen(true)}>
               <Plus data-icon="inline-start" />
