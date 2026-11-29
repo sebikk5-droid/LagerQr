@@ -36,6 +36,7 @@ import {
   getBoxByCode,
   updateBox,
 } from "@/lib/inventory";
+import { naturalCompare } from "@/lib/sort";
 import { useOffline } from "@/components/offline-provider";
 
 export default function BehaelterPage() {
@@ -101,7 +102,7 @@ export default function BehaelterPage() {
           ? {
               ...prev,
               parts: [...prev.parts, part].sort((a, b) =>
-                a.name.localeCompare(b.name, "de"),
+                naturalCompare(a.name, b.name),
               ),
             }
           : prev,

@@ -64,7 +64,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <OfflineProvider>{children}</OfflineProvider>
         </main>
         <footer className="print:hidden mx-auto w-full max-w-3xl px-4 pb-5 pt-1 text-center text-[11px] text-muted-foreground">
-          LagerQR · v{APP_VERSION}
+          LagerQR · Testversion · v{APP_VERSION}
         </footer>
       </body>
     </html>

@@ -5,6 +5,7 @@ import { Printer, RefreshCw } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "cn";
 import { getLocalDb } from "@/lib/local-db";
+import { naturalCompare } from "@/lib/sort";
 import type { Box, Part, Shelf } from "@/lib/types";
 import { useOffline } from "@/components/offline-provider";
 
@@ -268,11 +269,11 @@ function buildRows(data: {
   }
 
   rows.sort((a, b) => {
-    const shelf = a.shelfName.localeCompare(b.shelfName, "de");
+    const shelf = naturalCompare(a.shelfName, b.shelfName);
     if (shelf !== 0) return shelf;
-    const box = a.boxCode.localeCompare(b.boxCode, "de");
+    const box = naturalCompare(a.boxCode, b.boxCode);
     if (box !== 0) return box;
-    return a.partName.localeCompare(b.partName, "de");
+    return naturalCompare(a.partName, b.partName);
   });
 
   return rows;

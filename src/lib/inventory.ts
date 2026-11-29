@@ -7,6 +7,7 @@ import {
   makeShelfCodeFromName,
   newId,
 } from "@/lib/ids";
+import { naturalCompare } from "@/lib/sort";
 import type { Adjustment, Box, BoxDetail, Part, Shelf } from "@/lib/types";
 
 function nowIso() {
@@ -70,7 +71,7 @@ export async function listShelves(): Promise<Shelf[]> {
       box_count: await db.boxes.where("shelf_id").equals(shelf.id).count(),
     })),
   );
-  return withCounts.sort((a, b) => a.name.localeCompare(b.name, "de"));
+  return withCounts.sort((a, b) => naturalCompare(a.name, b.name));
 }
 
 /** Shelves with nested boxes and parts stored directly on the shelf. */
@@ -88,12 +89,12 @@ export async function listShelvesWithBoxes(): Promise<
           part_count: await db.parts.where("box_id").equals(box.id).count(),
         })),
       );
-      withCounts.sort((a, b) => a.code.localeCompare(b.code));
+      withCounts.sort((a, b) => naturalCompare(a.code, b.code));
       const parts = (
         await db.parts.where("shelf_id").equals(shelf.id).toArray()
       )
         .filter((p) => !p.box_id)
-        .sort((a, b) => a.name.localeCompare(b.name, "de"));
+        .sort((a, b) => naturalCompare(a.name, b.name));
       return { shelf, boxes: withCounts, parts };
     }),
   );
@@ -110,7 +111,7 @@ export async function getShelf(id: string) {
       part_count: await db.parts.where("box_id").equals(box.id).count(),
     })),
   );
-  withCounts.sort((a, b) => a.code.localeCompare(b.code));
+  withCounts.sort((a, b) => naturalCompare(a.code, b.code));
   return {
     shelf: {
       ...shelf,
@@ -129,7 +130,7 @@ export async function getBoxByCode(code: string): Promise<BoxDetail | null> {
   if (!box) return null;
   const shelf = await db.shelves.get(box.shelf_id);
   const parts = (await db.parts.where("box_id").equals(box.id).toArray()).sort(
-    (a, b) => a.name.localeCompare(b.name, "de"),
+    (a, b) => naturalCompare(a.name, b.name),
   );
   const partIds = new Set(parts.map((p) => p.id));
   const recent_adjustments = (await db.adjustments.toArray())
@@ -429,9 +430,9 @@ export async function searchParts(query: string): Promise<PartLocationHit[]> {
   }
 
   hits.sort((a, b) => {
-    const byName = a.part.name.localeCompare(b.part.name, "de");
+    const byName = naturalCompare(a.part.name, b.part.name);
     if (byName !== 0) return byName;
-    return a.locationLabel.localeCompare(b.locationLabel, "de");
+    return naturalCompare(a.locationLabel, b.locationLabel);
   });
   return hits.slice(0, 50);
 }

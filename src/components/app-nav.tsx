@@ -46,8 +46,13 @@ export function AppNav() {
           <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
             <QrCode className="size-4" />
           </span>
-          <span>
-            Lager<span className="text-amber-700">QR</span>
+          <span className="flex flex-col leading-none">
+            <span>
+              Lager<span className="text-amber-700">QR</span>
+            </span>
+            <span className="mt-0.5 text-[10px] font-medium tracking-wide text-amber-800/80">
+              Testversion
+            </span>
           </span>
         </Link>
         <nav className="flex items-center gap-1">
