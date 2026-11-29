@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, Plus, QrCode } from "lucide-react";
+import { ArrowLeft, Plus, QrCode, Trash2 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -21,6 +21,7 @@ import type { Box, Shelf } from "@/lib/types";
 
 export default function ShelfDetailPage() {
   const params = useParams<{ id: string }>();
+  const router = useRouter();
   const id = params.id;
 
   const [shelf, setShelf] = useState<Shelf | null>(null);
@@ -31,6 +32,7 @@ export default function ShelfDetailPage() {
   const [name, setName] = useState("");
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -52,6 +54,25 @@ export default function ShelfDetailPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  async function deleteShelf() {
+    if (!shelf) return;
+    const ok = window.confirm(
+      `Regal „${shelf.name}“ wirklich löschen?\nAlle Behälter und Teile darin werden mitgelöscht.`,
+    );
+    if (!ok) return;
+    setDeleting(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/shelves/${shelf.id}`, { method: "DELETE" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Löschen fehlgeschlagen.");
+      router.push("/regaly");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Löschfehler");
+      setDeleting(false);
+    }
+  }
 
   async function createBox(e: React.FormEvent) {
     e.preventDefault();
@@ -97,10 +118,21 @@ export default function ShelfDetailPage() {
               {shelf?.location || "Ohne Standort"}
             </p>
           </div>
-          <Button type="button" onClick={() => setOpen(true)} disabled={!shelf}>
-            <Plus data-icon="inline-start" />
-            Behälter
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={!shelf || deleting}
+              onClick={() => void deleteShelf()}
+            >
+              <Trash2 data-icon="inline-start" />
+              {deleting ? "Löschen…" : "Löschen"}
+            </Button>
+            <Button type="button" onClick={() => setOpen(true)} disabled={!shelf}>
+              <Plus data-icon="inline-start" />
+              Behälter
+            </Button>
+          </div>
         </div>
       </div>
 

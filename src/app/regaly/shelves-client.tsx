@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Package, Plus } from "lucide-react";
+import { Package, Plus, Trash2 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -26,6 +26,7 @@ export default function ShelvesPage() {
   const [location, setLocation] = useState("");
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   async function load() {
     setLoading(true);
@@ -44,6 +45,25 @@ export default function ShelvesPage() {
   useEffect(() => {
     void load();
   }, []);
+
+  async function deleteShelf(shelf: Shelf) {
+    const ok = window.confirm(
+      `Regal „${shelf.name}“ wirklich löschen?\nAlle Behälter und Teile darin werden mitgelöscht.`,
+    );
+    if (!ok) return;
+    setDeletingId(shelf.id);
+    setError(null);
+    try {
+      const res = await fetch(`/api/shelves/${shelf.id}`, { method: "DELETE" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Löschen fehlgeschlagen.");
+      setShelves((prev) => prev.filter((s) => s.id !== shelf.id));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Löschfehler");
+    } finally {
+      setDeletingId(null);
+    }
+  }
 
   async function createShelf(e: React.FormEvent) {
     e.preventDefault();
@@ -111,22 +131,36 @@ export default function ShelvesPage() {
       ) : (
         <ul className="space-y-2">
           {shelves.map((shelf) => (
-            <li key={shelf.id}>
+            <li
+              key={shelf.id}
+              className="flex items-stretch gap-2 rounded-2xl border border-border/80 bg-card/80 pr-2 transition hover:border-primary/30 hover:bg-card"
+            >
               <Link
                 href={`/regaly/${shelf.id}`}
-                className="flex items-center justify-between gap-3 rounded-2xl border border-border/80 bg-card/80 px-4 py-3 transition hover:border-primary/30 hover:bg-card"
+                className="flex min-w-0 flex-1 items-center justify-between gap-3 px-4 py-3"
               >
-                <div>
+                <div className="min-w-0">
                   <p className="font-medium">{shelf.name}</p>
                   <p className="text-sm text-muted-foreground">
                     {shelf.location || "Ohne Standort"}
                   </p>
                 </div>
-                <span className="inline-flex items-center gap-1 rounded-lg bg-muted px-2 py-1 text-xs font-medium text-muted-foreground">
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-muted px-2 py-1 text-xs font-medium text-muted-foreground">
                   <Package className="size-3.5" />
                   {shelf.box_count ?? 0} Beh.
                 </span>
               </Link>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="my-auto text-muted-foreground hover:text-destructive"
+                disabled={deletingId === shelf.id}
+                aria-label={`Regal ${shelf.name} löschen`}
+                onClick={() => void deleteShelf(shelf)}
+              >
+                <Trash2 />
+              </Button>
             </li>
           ))}
         </ul>
