@@ -1,0 +1,54 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Boxes, Home, QrCode, ScanLine } from "lucide-react";
+import { cn } from "cn";
+
+const links = [
+  { href: "/", label: "Start", icon: Home },
+  { href: "/regaly", label: "Regały", icon: Boxes },
+  { href: "/skan", label: "Skanuj", icon: ScanLine },
+];
+
+export function AppNav() {
+  const pathname = usePathname();
+
+  return (
+    <header className="sticky top-0 z-40 border-b border-border/70 bg-[color-mix(in_oklch,var(--background),var(--primary)_4%)]/90 backdrop-blur-md">
+      <div className="mx-auto flex h-14 max-w-3xl items-center justify-between gap-3 px-4">
+        <Link href="/" className="flex items-center gap-2 font-heading text-lg tracking-tight">
+          <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+            <QrCode className="size-4" />
+          </span>
+          <span>
+            Magazyn<span className="text-amber-700">QR</span>
+          </span>
+        </Link>
+        <nav className="flex items-center gap-1">
+          {links.map(({ href, label, icon: Icon }) => {
+            const active =
+              href === "/"
+                ? pathname === "/"
+                : pathname === href || pathname.startsWith(`${href}/`);
+            return (
+              <Link
+                key={href}
+                href={href}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm transition-colors",
+                  active
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                )}
+              >
+                <Icon className="size-4" />
+                <span className="hidden sm:inline">{label}</span>
+              </Link>
+            );
+          })}
+        </nav>
+      </div>
+    </header>
+  );
+}

@@ -1,0 +1,54 @@
+import { NextResponse } from "next/server";
+import { sql } from "@/lib/db";
+import { newId } from "@/lib/ids";
+import type { Part } from "@/lib/types";
+
+export async function POST(request: Request) {
+  const body = (await request.json()) as {
+    box_id?: string;
+    name?: string;
+    sku?: string;
+    quantity?: number;
+    unit?: string;
+    notes?: string;
+  };
+  const boxId = body.box_id?.trim();
+  const name = body.name?.trim();
+  if (!boxId || !name) {
+    return NextResponse.json(
+      { error: "Podaj pojemnik i nazwę części." },
+      { status: 400 },
+    );
+  }
+  const quantity = Number(body.quantity ?? 0);
+  if (Number.isNaN(quantity) || quantity < 0) {
+    return NextResponse.json({ error: "Nieprawidłowa ilość." }, { status: 400 });
+  }
+
+  const boxes = await sql<{ id: string }>(`select id from boxes where id = $1`, [
+    boxId,
+  ]);
+  if (boxes.length === 0) {
+    return NextResponse.json(
+      { error: "Nie znaleziono pojemnika." },
+      { status: 404 },
+    );
+  }
+
+  const id = newId("part");
+  await sql(
+    `insert into parts (id, box_id, name, sku, quantity, unit, notes)
+     values ($1, $2, $3, $4, $5, $6, $7)`,
+    [
+      id,
+      boxId,
+      name,
+      body.sku?.trim() ?? "",
+      quantity,
+      body.unit?.trim() || "szt",
+      body.notes?.trim() ?? "",
+    ],
+  );
+  const [part] = await sql<Part>(`select * from parts where id = $1`, [id]);
+  return NextResponse.json(part, { status: 201 });
+}

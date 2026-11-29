@@ -1,0 +1,53 @@
+"use client";
+
+import { QRCodeSVG } from "qrcode.react";
+import { Button } from "@/components/ui/button";
+import { Printer } from "lucide-react";
+
+type Props = {
+  code: string;
+  name: string;
+  shelfName?: string;
+  size?: number;
+  showPrint?: boolean;
+};
+
+export function QrCodeCard({
+  code,
+  name,
+  shelfName,
+  size = 180,
+  showPrint = true,
+}: Props) {
+  const value = code.toUpperCase();
+
+  return (
+    <div className="flex flex-col items-center gap-3 rounded-2xl border border-border bg-white p-5 text-center text-slate-900 shadow-sm print:border-0 print:shadow-none">
+      <QRCodeSVG
+        value={value}
+        size={size}
+        level="M"
+        includeMargin
+        className="rounded-md"
+      />
+      <div>
+        <p className="font-mono text-lg font-semibold tracking-wide">{value}</p>
+        <p className="text-sm text-slate-600">{name}</p>
+        {shelfName ? (
+          <p className="text-xs text-slate-500">{shelfName}</p>
+        ) : null}
+      </div>
+      {showPrint ? (
+        <Button
+          type="button"
+          variant="outline"
+          className="print:hidden"
+          onClick={() => window.print()}
+        >
+          <Printer data-icon="inline-start" />
+          Drukuj etykietę
+        </Button>
+      ) : null}
+    </div>
+  );
+}

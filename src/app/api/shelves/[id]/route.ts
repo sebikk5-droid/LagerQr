@@ -1,0 +1,39 @@
+import { NextResponse } from "next/server";
+import { sql } from "@/lib/db";
+import type { Box, Shelf } from "@/lib/types";
+
+type Params = { params: Promise<{ id: string }> };
+
+export async function GET(_request: Request, { params }: Params) {
+  const { id } = await params;
+  const [shelf] = await sql<Shelf>(
+    `select s.*,
+            (select count(*)::int from boxes b where b.shelf_id = s.id) as box_count
+     from shelves s where s.id = $1`,
+    [id],
+  );
+  if (!shelf) {
+    return NextResponse.json({ error: "Nie znaleziono regału." }, { status: 404 });
+  }
+  const boxes = await sql<Box>(
+    `select b.*,
+            (select count(*)::int from parts p where p.box_id = b.id) as part_count
+     from boxes b
+     where b.shelf_id = $1
+     order by b.code asc`,
+    [id],
+  );
+  return NextResponse.json({ shelf, boxes });
+}
+
+export async function DELETE(_request: Request, { params }: Params) {
+  const { id } = await params;
+  const result = await sql<{ id: string }>(
+    `delete from shelves where id = $1 returning id`,
+    [id],
+  );
+  if (result.length === 0) {
+    return NextResponse.json({ error: "Nie znaleziono regału." }, { status: 404 });
+  }
+  return NextResponse.json({ ok: true });
+}
