@@ -20,11 +20,22 @@ npm run dev
 
 App auf Port **3847**: [http://localhost:3847](http://localhost:3847).
 
-Lokal: Daten in PGlite mit Beispiellager. Nach Server-Neustart kommt der Seed zurück.
+Lokal ohne `DATABASE_URL`: PGlite unter `data/local-pg`.
+Mit `DATABASE_URL` + `APP_ACCESS_PIN` (siehe `.env.example`): echte Postgres.
 
 Bei Publish in Cursor erhält die App eine eigene Postgres-Datenbank (`cursor-app.json`).
-Einen direkten Datenbank-Zugang gibt es nicht — im Startbildschirm kannst du ein
-**Backup herunterladen** (JSON-Kopie aller Regale, Behälter, Teile).
+Backup: Startseite → **Backup herunterladen**.
+
+## Deploy auf Vercel (ohne Cursor-Abo)
+
+1. Code auf **GitHub** legen (neues Repo, Push).
+2. Konto auf [vercel.com](https://vercel.com) mit GitHub verbinden → **Add New Project** → dieses Repo.
+3. Kostenlose Postgres bei [neon.tech](https://neon.tech) anlegen → Connection string kopieren.
+4. In Vercel → **Settings → Environment Variables**:
+   - `DATABASE_URL` = Neon-URL
+   - `APP_ACCESS_PIN` = starker Firmen-PIN (mind. 8 Zeichen + Buchstabe)
+5. **Deploy** — Link wie `lagerqr.vercel.app`.
+6. Alte Daten aus Cursor: in Cursor-App Backup laden, später Import (falls vorhanden) oder manuell neu anlegen.
 
 ## Offline / iPhone
 
