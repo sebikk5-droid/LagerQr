@@ -591,8 +591,8 @@ export default function ShelvesPage() {
             </DialogTitle>
             <DialogDescription>
               {editingShelfId
-                ? "Name und Standort ändern."
-                : "Kurzer Name reicht."}
+                ? "Name = QR-Code (z. B. 11C)."
+                : "Name wird der QR-Code (z. B. 11C — nicht REGAL-01)."}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 py-3">
@@ -602,7 +602,7 @@ export default function ShelvesPage() {
                 id="shelf-name"
                 value={shelfName}
                 onChange={(e) => setShelfName(e.target.value)}
-                placeholder="z. B. Regal A"
+                placeholder="z. B. 11C"
                 autoFocus
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {

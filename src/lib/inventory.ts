@@ -1,7 +1,12 @@
 "use client";
 
 import { getLocalDb, type OutboxItem } from "@/lib/local-db";
-import { makeBoxCode, makePartCode, makeShelfCode, newId } from "@/lib/ids";
+import {
+  makeBoxCode,
+  makePartCode,
+  makeShelfCodeFromName,
+  newId,
+} from "@/lib/ids";
 import type { Adjustment, Box, BoxDetail, Part, Shelf } from "@/lib/types";
 
 function nowIso() {
@@ -146,14 +151,23 @@ export async function getBoxByCode(code: string): Promise<BoxDetail | null> {
 export async function ensureLocalShelfCodes(): Promise<void> {
   const db = getLocalDb();
   const shelves = await db.shelves.toArray();
-  const missing = shelves.filter((s) => !s.code?.trim());
-  if (missing.length === 0) return;
-  const used = shelves.map((s) => s.code).filter(Boolean);
-  for (const shelf of missing.sort((a, b) =>
+  // Missing codes OR old auto REGAL-01 style → use shelf name (e.g. 11C).
+  const toFix = shelves.filter(
+    (s) => !s.code?.trim() || /^REGAL-\d+$/i.test(s.code.trim()),
+  );
+  if (toFix.length === 0) return;
+
+  const used = shelves
+    .filter((s) => !toFix.some((f) => f.id === s.id))
+    .map((s) => s.code)
+    .filter(Boolean);
+
+  for (const shelf of toFix.sort((a, b) =>
     a.created_at.localeCompare(b.created_at),
   )) {
-    const code = makeShelfCode(used);
+    const code = makeShelfCodeFromName(shelf.name, used);
     used.push(code);
+    if (code === shelf.code) continue;
     const next = { ...shelf, code };
     await db.shelves.put(next);
     await tryOnlineRequest("PATCH", `/api/shelves/${shelf.id}`, {
@@ -170,11 +184,15 @@ export async function createShelf(input: {
 }): Promise<Shelf> {
   const db = getLocalDb();
   const existing = await db.shelves.toArray();
-  const code = makeShelfCode(existing.map((s) => s.code).filter(Boolean));
+  const name = input.name.trim();
+  const code = makeShelfCodeFromName(
+    name,
+    existing.map((s) => s.code).filter(Boolean),
+  );
   const shelf: Shelf = {
     id: newId("shelf"),
     code,
-    name: input.name.trim(),
+    name,
     location: input.location?.trim() ?? "",
     created_at: nowIso(),
     box_count: 0,
@@ -207,15 +225,23 @@ export async function updateShelf(input: {
   const db = getLocalDb();
   const existing = await db.shelves.get(input.id);
   if (!existing) throw new Error("Regal nicht gefunden.");
+  const name = input.name.trim();
+  const others = (await db.shelves.toArray())
+    .filter((s) => s.id !== input.id)
+    .map((s) => s.code)
+    .filter(Boolean);
+  const code = makeShelfCodeFromName(name, others);
   const shelf: Shelf = {
     ...existing,
-    name: input.name.trim(),
+    name,
+    code,
     location: input.location?.trim() ?? "",
   };
   await db.shelves.put(shelf);
   await tryOnlineRequest("PATCH", `/api/shelves/${shelf.id}`, {
     name: shelf.name,
     location: shelf.location,
+    code: shelf.code,
   });
   return shelf;
 }

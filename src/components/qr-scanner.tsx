@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Camera, Keyboard } from "lucide-react";
-import { normalizeScanPayload, routeForScannedCode } from "@/lib/scan-route";
+import { resolveScannedCode } from "@/lib/scan-route";
 
 const REGION_ID = "qr-reader";
 
@@ -49,13 +49,14 @@ export function QrScanner() {
         (decoded) => {
           if (handlingRef.current) return;
           handlingRef.current = true;
-          const code = normalizeScanPayload(decoded);
           void scanner
             .stop()
             .catch(() => undefined)
             .finally(() => {
               setRunning(false);
-              router.push(routeForScannedCode(code));
+              void resolveScannedCode(decoded).then((href) => {
+                router.push(href);
+              });
             });
         },
         () => undefined,
@@ -80,9 +81,10 @@ export function QrScanner() {
 
   function goManual(e: React.FormEvent) {
     e.preventDefault();
-    const code = normalizeScanPayload(manual);
-    if (!code) return;
-    router.push(routeForScannedCode(code));
+    if (!manual.trim()) return;
+    void resolveScannedCode(manual).then((href) => {
+      router.push(href);
+    });
   }
 
   return (

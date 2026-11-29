@@ -26,8 +26,27 @@ export function makeBoxCode(shelfName: string, existingCodes: string[]): string 
   return `${prefix}${String(max + 1).padStart(2, "0")}`;
 }
 
-/** Regal-Code, z. B. REGAL-01 */
-export function makeShelfCode(existingCodes: string[]): string {
+/**
+ * Regal-Code = Name (z. B. „11C“ → „11C“).
+ * Nur bei Kollision: 11C-2, 11C-3, …
+ */
+export function makeShelfCodeFromName(
+  name: string,
+  existingCodes: string[],
+): string {
+  const base = name.trim().toUpperCase().replace(/\s+/g, "-");
+  if (!base) {
+    return makeShelfCodeFallback(existingCodes);
+  }
+  const used = new Set(existingCodes.map((c) => c.trim().toUpperCase()));
+  if (!used.has(base)) return base;
+  let n = 2;
+  while (used.has(`${base}-${n}`)) n += 1;
+  return `${base}-${n}`;
+}
+
+/** Fallback only if name is empty. */
+export function makeShelfCodeFallback(existingCodes: string[]): string {
   const prefix = "REGAL-";
   let max = 0;
   for (const code of existingCodes) {
@@ -37,6 +56,11 @@ export function makeShelfCode(existingCodes: string[]): string {
     if (!Number.isNaN(n) && n > max) max = n;
   }
   return `${prefix}${String(max + 1).padStart(2, "0")}`;
+}
+
+/** @deprecated use makeShelfCodeFromName — kept for older call sites */
+export function makeShelfCode(existingCodes: string[]): string {
+  return makeShelfCodeFallback(existingCodes);
 }
 
 /** Teil-Code, z. B. TEIL-01 */

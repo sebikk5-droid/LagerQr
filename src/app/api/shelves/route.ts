@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAccess, requireWriteAccess } from "@/lib/api-guard";
 import { sql } from "@/lib/db";
-import { makeShelfCode, newId } from "@/lib/ids";
+import { makeShelfCodeFromName, newId } from "@/lib/ids";
 import { ensureShelfCodesOnServer } from "@/lib/shelf-codes";
 import type { Shelf } from "@/lib/types";
 
@@ -42,7 +42,10 @@ export async function POST(request: Request) {
     const existing = await sql<{ code: string }>(
       `select code from shelves where code is not null and code <> ''`,
     );
-    code = makeShelfCode(existing.map((r) => r.code));
+    code = makeShelfCodeFromName(
+      name,
+      existing.map((r) => r.code),
+    );
   }
 
   const existing = await sql<{ id: string }>(
@@ -56,7 +59,7 @@ export async function POST(request: Request) {
     );
   } else {
     await sql(
-      `update shelves set name = $1, location = $2, code = coalesce(nullif(code, ''), $3) where id = $4`,
+      `update shelves set name = $1, location = $2, code = $3 where id = $4`,
       [name, location, code, id],
     );
   }
