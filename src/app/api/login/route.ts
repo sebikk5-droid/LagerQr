@@ -29,7 +29,7 @@ export async function POST(request: Request) {
 
   if (!isPinConfigured()) {
     return NextResponse.json(
-      { error: "Hasło firmowe nie jest skonfigurowane." },
+      { error: "Firmenpasswort ist nicht konfiguriert." },
       { status: 503 },
     );
   }
@@ -38,7 +38,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         error:
-          "Hasło na serwerze jest za słabe. Min. 8 znaków z literą, albo 12+ cyfr.",
+          "Server-Passwort ist zu schwach. Mindestens 8 Zeichen mit Buchstabe, oder 12+ Ziffern.",
       },
       { status: 503 },
     );
@@ -53,7 +53,7 @@ export async function POST(request: Request) {
 
   if (!(await pinMatches(pin))) {
     await recordAuthAttempt(clientKey, "login_fail");
-    return NextResponse.json({ error: "Błędne hasło." }, { status: 401 });
+    return NextResponse.json({ error: "Falsches Passwort." }, { status: 401 });
   }
 
   await recordAuthAttempt(clientKey, "login_ok");
