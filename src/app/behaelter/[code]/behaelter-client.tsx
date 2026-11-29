@@ -12,8 +12,8 @@ import {
   SlidersHorizontal,
   Trash2,
 } from "lucide-react";
-// QrCode used for Behälter + Teil labels
 import { PartAdjustDialog } from "@/components/part-adjust-dialog";
+import { PartEditDialog } from "@/components/part-edit-dialog";
 import { QrCodeCard } from "@/components/qr-code-card";
 import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -49,6 +49,7 @@ export default function BehaelterPage() {
   const [error, setError] = useState<string | null>(null);
   const [showQr, setShowQr] = useState(false);
   const [adjustPart, setAdjustPart] = useState<Part | null>(null);
+  const [editPart, setEditPart] = useState<Part | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [editName, setEditName] = useState("");
@@ -356,6 +357,14 @@ export default function BehaelterPage() {
                   <button
                     type="button"
                     className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+                    onClick={() => setEditPart(part)}
+                    title="Art.-Nr. ändern"
+                  >
+                    <Pencil className="size-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
                     onClick={() => setAdjustPart(part)}
                   >
                     <SlidersHorizontal className="size-3.5" />
@@ -410,6 +419,27 @@ export default function BehaelterPage() {
           if (!open) setAdjustPart(null);
         }}
         onSaved={onAdjusted}
+      />
+
+      <PartEditDialog
+        part={editPart}
+        open={!!editPart}
+        onOpenChange={(open) => {
+          if (!open) setEditPart(null);
+        }}
+        onSaved={(updated) => {
+          setEditPart(null);
+          setBox((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  parts: prev.parts.map((p) =>
+                    p.id === updated.id ? updated : p,
+                  ),
+                }
+              : prev,
+          );
+        }}
       />
 
       <Dialog open={editOpen} onOpenChange={setEditOpen}>

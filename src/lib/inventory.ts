@@ -491,6 +491,38 @@ export async function createPart(input: {
   return part;
 }
 
+export async function updatePartDetails(input: {
+  id: string;
+  name: string;
+  sku: string;
+  unit?: string;
+  notes?: string;
+}): Promise<Part> {
+  const db = getLocalDb();
+  const existing = await db.parts.get(input.id);
+  if (!existing) throw new Error("Teil nicht gefunden.");
+  const sku = input.sku.trim();
+  if (!sku) throw new Error("Bitte Artikel-Nr. angeben.");
+  const name = input.name.trim();
+  if (!name) throw new Error("Bitte Teilename angeben.");
+  const updated: Part = {
+    ...existing,
+    name,
+    sku,
+    unit: input.unit?.trim() || existing.unit || "Stk",
+    notes: input.notes?.trim() ?? existing.notes,
+    updated_at: nowIso(),
+  };
+  await db.parts.put(updated);
+  await tryOnlineRequest("PATCH", `/api/parts/${existing.id}`, {
+    name: updated.name,
+    sku: updated.sku,
+    unit: updated.unit,
+    notes: updated.notes,
+  });
+  return updated;
+}
+
 export async function adjustPart(input: {
   id: string;
   quantity: number;

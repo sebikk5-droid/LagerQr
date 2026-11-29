@@ -7,9 +7,11 @@ import {
   ArrowLeft,
   Minus,
   PackageMinus,
+  Pencil,
   QrCode,
   Trash2,
 } from "lucide-react";
+import { PartEditDialog } from "@/components/part-edit-dialog";
 import { QrCodeCard } from "@/components/qr-code-card";
 import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -38,6 +40,7 @@ export default function TeilClient() {
   const [takeQty, setTakeQty] = useState("1");
   const [saving, setSaving] = useState(false);
   const [showQr, setShowQr] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -231,6 +234,14 @@ export default function TeilClient() {
         <button
           type="button"
           className={cn(buttonVariants({ variant: "outline" }))}
+          onClick={() => setEditOpen(true)}
+        >
+          <Pencil className="size-4" />
+          Bearbeiten
+        </button>
+        <button
+          type="button"
+          className={cn(buttonVariants({ variant: "outline" }))}
           onClick={() => setShowQr((v) => !v)}
         >
           <QrCode className="size-4" />
@@ -248,6 +259,13 @@ export default function TeilClient() {
       </div>
 
       {showQr ? <QrCodeCard code={part.code} name={part.name} /> : null}
+
+      <PartEditDialog
+        part={part}
+        open={editOpen}
+        onOpenChange={setEditOpen}
+        onSaved={(updated) => setPart(updated)}
+      />
     </div>
   );
 }

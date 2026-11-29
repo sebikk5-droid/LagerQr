@@ -13,6 +13,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { PartAdjustDialog } from "@/components/part-adjust-dialog";
+import { PartEditDialog } from "@/components/part-edit-dialog";
 import { QrCodeCard } from "@/components/qr-code-card";
 import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -67,6 +68,7 @@ export default function ShelvesPage() {
   const [partQty, setPartQty] = useState("0");
   const [partUnit, setPartUnit] = useState("Stk");
   const [adjustPart, setAdjustPart] = useState<Part | null>(null);
+  const [editPart, setEditPart] = useState<Part | null>(null);
   const [qrShelf, setQrShelf] = useState<Shelf | null>(null);
   const [qrPart, setQrPart] = useState<Part | null>(null);
   const [saving, setSaving] = useState(false);
@@ -477,6 +479,14 @@ export default function ShelvesPage() {
                               <button
                                 type="button"
                                 className="px-2 text-muted-foreground hover:text-foreground"
+                                aria-label={`Art.-Nr. ${part.name}`}
+                                onClick={() => setEditPart(part)}
+                              >
+                                <Pencil className="size-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                className="px-2 text-muted-foreground hover:text-foreground"
                                 aria-label={`Bestand ${part.name}`}
                                 onClick={() => setAdjustPart(part)}
                               >
@@ -537,6 +547,18 @@ export default function ShelvesPage() {
         }}
         onSaved={() => {
           setAdjustPart(null);
+          void load();
+        }}
+      />
+
+      <PartEditDialog
+        part={editPart}
+        open={!!editPart}
+        onOpenChange={(next) => {
+          if (!next) setEditPart(null);
+        }}
+        onSaved={() => {
+          setEditPart(null);
           void load();
         }}
       />
