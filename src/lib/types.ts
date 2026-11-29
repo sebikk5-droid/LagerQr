@@ -1,5 +1,6 @@
 export type Shelf = {
   id: string;
+  code: string;
   name: string;
   location: string;
   created_at: string;
@@ -19,6 +20,8 @@ export type Box = {
 
 export type Part = {
   id: string;
+  /** QR / Scan-Code, z. B. TEIL-01 */
+  code: string;
   /** Null when the part sits directly on a shelf (no Behälter). */
   box_id: string | null;
   shelf_id: string | null;

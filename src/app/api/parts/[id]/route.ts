@@ -16,6 +16,7 @@ export async function PATCH(request: Request, { params }: Params) {
     sku?: string;
     unit?: string;
     notes?: string;
+    code?: string;
     quantity?: number;
     adjustment_note?: string;
   };
@@ -29,6 +30,7 @@ export async function PATCH(request: Request, { params }: Params) {
   const sku = body.sku?.trim() ?? part.sku;
   const unit = body.unit?.trim() || part.unit;
   const notes = body.notes?.trim() ?? part.notes;
+  const code = body.code?.trim().toUpperCase() || part.code || "";
   let quantity = Number(part.quantity);
 
   if (body.quantity !== undefined) {
@@ -57,9 +59,9 @@ export async function PATCH(request: Request, { params }: Params) {
 
   await sql(
     `update parts
-     set name = $1, sku = $2, unit = $3, notes = $4, quantity = $5, updated_at = now()
-     where id = $6`,
-    [name, sku, unit, notes, quantity, id],
+     set name = $1, sku = $2, unit = $3, notes = $4, quantity = $5, code = $6, updated_at = now()
+     where id = $7`,
+    [name, sku, unit, notes, quantity, code, id],
   );
 
   const [updated] = await sql<Part>(`select * from parts where id = $1`, [id]);

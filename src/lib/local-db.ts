@@ -2,6 +2,7 @@
 
 import Dexie, { type EntityTable } from "dexie";
 import type { Adjustment, Box, Part, Shelf } from "@/lib/types";
+// Shelf used in v3 upgrade for QR codes
 
 export type OutboxItem = {
   id: string;
@@ -51,6 +52,44 @@ class InventoryDB extends Dexie {
             if (part.box_id === undefined) part.box_id = null;
             if (part.shelf_id === undefined) part.shelf_id = null;
           });
+      });
+    this.version(3)
+      .stores({
+        shelves: "id, name, code",
+        boxes: "id, shelf_id, code",
+        parts: "id, box_id, shelf_id, sku",
+        adjustments: "id, part_id, created_at",
+        outbox: "id, created_at",
+        meta: "key",
+      })
+      .upgrade(async (tx) => {
+        const shelves = await tx.table("shelves").orderBy("created_at").toArray();
+        let n = 0;
+        for (const shelf of shelves as Shelf[]) {
+          if (shelf.code) continue;
+          n += 1;
+          shelf.code = `REGAL-${String(n).padStart(2, "0")}`;
+          await tx.table("shelves").put(shelf);
+        }
+      });
+    this.version(4)
+      .stores({
+        shelves: "id, name, code",
+        boxes: "id, shelf_id, code",
+        parts: "id, box_id, shelf_id, code, sku",
+        adjustments: "id, part_id, created_at",
+        outbox: "id, created_at",
+        meta: "key",
+      })
+      .upgrade(async (tx) => {
+        const parts = await tx.table("parts").toArray();
+        let n = 0;
+        for (const part of parts as Part[]) {
+          if (part.code) continue;
+          n += 1;
+          part.code = `TEIL-${String(n).padStart(2, "0")}`;
+          await tx.table("parts").put(part);
+        }
       });
   }
 }

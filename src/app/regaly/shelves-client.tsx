@@ -8,10 +8,12 @@ import {
   ChevronRight,
   Pencil,
   Plus,
+  QrCode,
   SlidersHorizontal,
   Trash2,
 } from "lucide-react";
 import { PartAdjustDialog } from "@/components/part-adjust-dialog";
+import { QrCodeCard } from "@/components/qr-code-card";
 import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -65,6 +67,8 @@ export default function ShelvesPage() {
   const [partQty, setPartQty] = useState("0");
   const [partUnit, setPartUnit] = useState("Stk");
   const [adjustPart, setAdjustPart] = useState<Part | null>(null);
+  const [qrShelf, setQrShelf] = useState<Shelf | null>(null);
+  const [qrPart, setQrPart] = useState<Part | null>(null);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -345,6 +349,11 @@ export default function ShelvesPage() {
                       <span className="block truncate font-medium">
                         {shelf.name}
                       </span>
+                      {shelf.code ? (
+                        <span className="block truncate font-mono text-xs text-amber-800">
+                          {shelf.code}
+                        </span>
+                      ) : null}
                       {shelf.location ? (
                         <span className="block truncate text-xs text-muted-foreground">
                           {shelf.location}
@@ -354,6 +363,14 @@ export default function ShelvesPage() {
                     <span className="shrink-0 text-xs text-muted-foreground">
                       {itemCount}
                     </span>
+                  </button>
+                  <button
+                    type="button"
+                    className="px-2 text-muted-foreground hover:text-foreground"
+                    aria-label={`QR Regal ${shelf.name}`}
+                    onClick={() => setQrShelf(shelf)}
+                  >
+                    <QrCode className="size-4" />
                   </button>
                   <button
                     type="button"
@@ -435,17 +452,28 @@ export default function ShelvesPage() {
                               key={part.id}
                               className="flex items-stretch gap-1 px-2 pl-9"
                             >
-                              <div className="min-w-0 flex-1 px-2 py-2">
+                              <Link
+                                href={`/teil/${encodeURIComponent(part.code || part.id)}`}
+                                className="min-w-0 flex-1 px-2 py-2 hover:bg-muted/40"
+                              >
                                 <p className="truncate text-sm font-medium">
                                   {part.name}
                                 </p>
                                 <p className="font-mono text-xs text-amber-800">
-                                  Art.-Nr. {part.sku || "—"}
+                                  {part.code || "—"} · Art.-Nr. {part.sku || "—"}
                                 </p>
                                 <p className="text-xs text-muted-foreground">
                                   {Number(part.quantity)} {part.unit || "Stk"}
                                 </p>
-                              </div>
+                              </Link>
+                              <button
+                                type="button"
+                                className="px-2 text-muted-foreground hover:text-foreground"
+                                aria-label={`QR ${part.name}`}
+                                onClick={() => setQrPart(part)}
+                              >
+                                <QrCode className="size-3.5" />
+                              </button>
                               <button
                                 type="button"
                                 className="px-2 text-muted-foreground hover:text-foreground"
@@ -512,6 +540,42 @@ export default function ShelvesPage() {
           void load();
         }}
       />
+
+      <Dialog open={!!qrShelf} onOpenChange={(next) => !next && setQrShelf(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Regal-QR</DialogTitle>
+            <DialogDescription>
+              Aufkleben und scannen — öffnet dieses Regal.
+            </DialogDescription>
+          </DialogHeader>
+          {qrShelf?.code ? (
+            <QrCodeCard code={qrShelf.code} name={qrShelf.name} />
+          ) : (
+            <p className="text-sm text-muted-foreground">Kein Code — Sync tippen.</p>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!qrPart} onOpenChange={(next) => !next && setQrPart(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Teil-QR</DialogTitle>
+            <DialogDescription>
+              Scannen zum Entnehmen, wenn jemand das Teil mitnimmt.
+            </DialogDescription>
+          </DialogHeader>
+          {qrPart?.code ? (
+            <QrCodeCard
+              code={qrPart.code}
+              name={qrPart.name}
+              shelfName={qrPart.sku ? `Art.-Nr. ${qrPart.sku}` : undefined}
+            />
+          ) : (
+            <p className="text-sm text-muted-foreground">Kein Code — Sync tippen.</p>
+          )}
+        </DialogContent>
+      </Dialog>
 
       <Dialog
         open={shelfOpen}

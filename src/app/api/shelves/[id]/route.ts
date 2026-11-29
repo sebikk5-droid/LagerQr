@@ -38,6 +38,7 @@ export async function PATCH(request: Request, { params }: Params) {
   const body = (await request.json()) as {
     name?: string;
     location?: string;
+    code?: string;
   };
   const name = body.name?.trim();
   if (!name) {
@@ -47,13 +48,19 @@ export async function PATCH(request: Request, { params }: Params) {
     );
   }
   const location = body.location?.trim() ?? "";
+  const code = body.code?.trim().toUpperCase();
 
   const rows = await sql<Shelf>(
-    `update shelves
-     set name = $1, location = $2
-     where id = $3
-     returning *`,
-    [name, location, id],
+    code
+      ? `update shelves
+         set name = $1, location = $2, code = $3
+         where id = $4
+         returning *`
+      : `update shelves
+         set name = $1, location = $2
+         where id = $3
+         returning *`,
+    code ? [name, location, code, id] : [name, location, id],
   );
   if (rows.length === 0) {
     return NextResponse.json({ error: "Regal nicht gefunden." }, { status: 404 });

@@ -7,25 +7,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Camera, Keyboard } from "lucide-react";
+import { normalizeScanPayload, routeForScannedCode } from "@/lib/scan-route";
 
 const REGION_ID = "qr-reader";
-
-function normalizeCode(raw: string): string {
-  const trimmed = raw.trim();
-  try {
-    const url = new URL(trimmed);
-    const parts = url.pathname.split("/").filter(Boolean);
-    const behaelterIdx = parts.findIndex(
-      (p) => p === "behaelter" || p === "pudlo",
-    );
-    if (behaelterIdx >= 0 && parts[behaelterIdx + 1]) {
-      return decodeURIComponent(parts[behaelterIdx + 1]).toUpperCase();
-    }
-  } catch {
-    // not a URL
-  }
-  return trimmed.toUpperCase();
-}
 
 export function QrScanner() {
   const router = useRouter();
@@ -65,13 +49,13 @@ export function QrScanner() {
         (decoded) => {
           if (handlingRef.current) return;
           handlingRef.current = true;
-          const code = normalizeCode(decoded);
+          const code = normalizeScanPayload(decoded);
           void scanner
             .stop()
             .catch(() => undefined)
             .finally(() => {
               setRunning(false);
-              router.push(`/behaelter/${encodeURIComponent(code)}`);
+              router.push(routeForScannedCode(code));
             });
         },
         () => undefined,
@@ -96,9 +80,9 @@ export function QrScanner() {
 
   function goManual(e: React.FormEvent) {
     e.preventDefault();
-    const code = normalizeCode(manual);
+    const code = normalizeScanPayload(manual);
     if (!code) return;
-    router.push(`/behaelter/${encodeURIComponent(code)}`);
+    router.push(routeForScannedCode(code));
   }
 
   return (
@@ -149,24 +133,24 @@ export function QrScanner() {
             </Button>
           )}
           <p className="text-sm text-muted-foreground">
-            Richte die Kamera auf den QR-Code am Behälter.
+            QR von Regal, Behälter oder Teil scannen.
           </p>
         </div>
       ) : (
         <form onSubmit={goManual} className="space-y-3">
           <div className="space-y-1.5">
-            <Label htmlFor="manual-code">Behältercode</Label>
+            <Label htmlFor="manual-code">Code</Label>
             <Input
               id="manual-code"
               value={manual}
               onChange={(e) => setManual(e.target.value)}
-              placeholder="z. B. BEHÄLTER-A-01"
+              placeholder="z. B. TEIL-01 / REGAL-01 / BEHÄLTER-A-01"
               autoCapitalize="characters"
               className="font-mono uppercase"
             />
           </div>
           <Button type="submit" className="w-full" disabled={!manual.trim()}>
-            Behälter öffnen
+            Öffnen
           </Button>
         </form>
       )}

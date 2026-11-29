@@ -12,6 +12,7 @@ import {
   SlidersHorizontal,
   Trash2,
 } from "lucide-react";
+// QrCode used for Behälter + Teil labels
 import { PartAdjustDialog } from "@/components/part-adjust-dialog";
 import { QrCodeCard } from "@/components/qr-code-card";
 import { buttonVariants } from "@/components/ui/button";
@@ -332,16 +333,26 @@ export default function BehaelterPage() {
                 key={part.id}
                 className="flex items-center justify-between gap-3 rounded-2xl border border-border/80 bg-card/80 px-4 py-3"
               >
-                <div className="min-w-0">
+                <Link
+                  href={`/teil/${encodeURIComponent(part.code || part.id)}`}
+                  className="min-w-0 flex-1"
+                >
                   <p className="truncate font-medium">{part.name}</p>
                   <p className="font-mono text-sm text-amber-800">
-                    Artikel-Nr. {part.sku || "—"}
+                    {part.code || "—"} · Art.-Nr. {part.sku || "—"}
                   </p>
                   <p className="text-sm text-muted-foreground">
                     {Number(part.quantity)} {part.unit}
                   </p>
-                </div>
+                </Link>
                 <div className="flex shrink-0 items-center gap-1.5">
+                  <Link
+                    href={`/teil/${encodeURIComponent(part.code || part.id)}`}
+                    className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+                    title="QR / Entnehmen"
+                  >
+                    <QrCode className="size-3.5" />
+                  </Link>
                   <button
                     type="button"
                     className={cn(buttonVariants({ variant: "outline", size: "sm" }))}

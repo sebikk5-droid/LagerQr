@@ -1,7 +1,7 @@
 "use client";
 
 import { getLocalDb, type OutboxItem } from "@/lib/local-db";
-import { makeBoxCode, newId } from "@/lib/ids";
+import { makeBoxCode, makePartCode, makeShelfCode, newId } from "@/lib/ids";
 import type { Adjustment, Box, BoxDetail, Part, Shelf } from "@/lib/types";
 
 function nowIso() {
@@ -56,6 +56,8 @@ async function tryOnlineRequest(
 
 export async function listShelves(): Promise<Shelf[]> {
   const db = getLocalDb();
+  await ensureLocalShelfCodes();
+  await ensureLocalPartCodes();
   const shelves = await db.shelves.toArray();
   const withCounts = await Promise.all(
     shelves.map(async (shelf) => ({
@@ -141,13 +143,37 @@ export async function getBoxByCode(code: string): Promise<BoxDetail | null> {
   };
 }
 
+export async function ensureLocalShelfCodes(): Promise<void> {
+  const db = getLocalDb();
+  const shelves = await db.shelves.toArray();
+  const missing = shelves.filter((s) => !s.code?.trim());
+  if (missing.length === 0) return;
+  const used = shelves.map((s) => s.code).filter(Boolean);
+  for (const shelf of missing.sort((a, b) =>
+    a.created_at.localeCompare(b.created_at),
+  )) {
+    const code = makeShelfCode(used);
+    used.push(code);
+    const next = { ...shelf, code };
+    await db.shelves.put(next);
+    await tryOnlineRequest("PATCH", `/api/shelves/${shelf.id}`, {
+      name: next.name,
+      location: next.location,
+      code: next.code,
+    });
+  }
+}
+
 export async function createShelf(input: {
   name: string;
   location?: string;
 }): Promise<Shelf> {
   const db = getLocalDb();
+  const existing = await db.shelves.toArray();
+  const code = makeShelfCode(existing.map((s) => s.code).filter(Boolean));
   const shelf: Shelf = {
     id: newId("shelf"),
+    code,
     name: input.name.trim(),
     location: input.location?.trim() ?? "",
     created_at: nowIso(),
@@ -156,10 +182,21 @@ export async function createShelf(input: {
   await db.shelves.put(shelf);
   await tryOnlineRequest("POST", "/api/shelves", {
     id: shelf.id,
+    code: shelf.code,
     name: shelf.name,
     location: shelf.location,
   });
   return shelf;
+}
+
+export async function getShelfByCode(code: string): Promise<Shelf | null> {
+  await ensureLocalShelfCodes();
+  const db = getLocalDb();
+  const normalized = code.trim().toUpperCase();
+  const shelf = await db.shelves
+    .filter((s) => (s.code || "").toUpperCase() === normalized)
+    .first();
+  return shelf ?? null;
 }
 
 export async function updateShelf(input: {
@@ -279,6 +316,35 @@ export async function deleteBox(code: string) {
   await tryOnlineRequest("DELETE", `/api/boxes/${encodeURIComponent(box.code)}`);
 }
 
+export async function ensureLocalPartCodes(): Promise<void> {
+  const db = getLocalDb();
+  const parts = await db.parts.toArray();
+  const missing = parts.filter((p) => !p.code?.trim());
+  if (missing.length === 0) return;
+  const used = parts.map((p) => p.code).filter(Boolean);
+  for (const part of missing.sort((a, b) =>
+    a.updated_at.localeCompare(b.updated_at),
+  )) {
+    const code = makePartCode(used);
+    used.push(code);
+    const next = { ...part, code };
+    await db.parts.put(next);
+    await tryOnlineRequest("PATCH", `/api/parts/${part.id}`, {
+      code: next.code,
+    });
+  }
+}
+
+export async function getPartByCode(code: string): Promise<Part | null> {
+  await ensureLocalPartCodes();
+  const db = getLocalDb();
+  const normalized = code.trim().toUpperCase();
+  const part = await db.parts
+    .filter((p) => (p.code || "").toUpperCase() === normalized)
+    .first();
+  return part ?? null;
+}
+
 export async function createPart(input: {
   box_id?: string;
   shelf_id?: string;
@@ -304,8 +370,12 @@ export async function createPart(input: {
     throw new Error("Bitte Behälter oder Regal angeben.");
   }
 
+  const existingParts = await db.parts.toArray();
+  const code = makePartCode(existingParts.map((p) => p.code).filter(Boolean));
+
   const part: Part = {
     id: newId("part"),
+    code,
     box_id: boxId,
     shelf_id: shelfId,
     name: input.name.trim(),
@@ -318,6 +388,7 @@ export async function createPart(input: {
   await db.parts.put(part);
   await tryOnlineRequest("POST", "/api/parts", {
     id: part.id,
+    code: part.code,
     box_id: part.box_id,
     shelf_id: part.shelf_id,
     name: part.name,
@@ -420,7 +491,13 @@ export async function syncNow(): Promise<{
         await db.shelves.bulkPut(data.shelves);
         await db.boxes.bulkPut(data.boxes);
         await db.parts.bulkPut(
-          data.parts.map((p) => ({ ...p, quantity: Number(p.quantity) })),
+          data.parts.map((p) => ({
+            ...p,
+            code: p.code || "",
+            quantity: Number(p.quantity),
+            box_id: p.box_id ?? null,
+            shelf_id: p.shelf_id ?? null,
+          })),
         );
         await db.adjustments.bulkPut(
           data.adjustments.map((a) => ({

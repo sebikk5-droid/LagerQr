@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { requireWriteAccess } from "@/lib/api-guard";
 import { sql } from "@/lib/db";
-import { newId } from "@/lib/ids";
+import { makePartCode, newId } from "@/lib/ids";
+import { ensurePartCodesOnServer } from "@/lib/part-codes";
 import type { Part } from "@/lib/types";
 
 export async function POST(request: Request) {
@@ -10,6 +11,7 @@ export async function POST(request: Request) {
 
   const body = (await request.json()) as {
     id?: string;
+    code?: string;
     box_id?: string | null;
     shelf_id?: string | null;
     name?: string;
@@ -73,7 +75,17 @@ export async function POST(request: Request) {
     boxId = null;
   }
 
+  await ensurePartCodesOnServer();
+
   const id = body.id?.trim() || newId("part");
+  let code = body.code?.trim().toUpperCase() || "";
+  if (!code) {
+    const existingCodes = await sql<{ code: string }>(
+      `select code from parts where code is not null and code <> ''`,
+    );
+    code = makePartCode(existingCodes.map((r) => r.code));
+  }
+
   const existing = await sql<{ id: string }>(
     `select id from parts where id = $1`,
     [id],
@@ -82,17 +94,18 @@ export async function POST(request: Request) {
   const notes = body.notes?.trim() ?? "";
   if (existing.length === 0) {
     await sql(
-      `insert into parts (id, box_id, shelf_id, name, sku, quantity, unit, notes)
-       values ($1, $2, $3, $4, $5, $6, $7, $8)`,
-      [id, boxId, shelfId, name, sku, quantity, unit, notes],
+      `insert into parts (id, code, box_id, shelf_id, name, sku, quantity, unit, notes)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+      [id, code, boxId, shelfId, name, sku, quantity, unit, notes],
     );
   } else {
     await sql(
       `update parts
-       set box_id = $1, shelf_id = $2, name = $3, sku = $4, quantity = $5,
-           unit = $6, notes = $7, updated_at = now()
-       where id = $8`,
-      [boxId, shelfId, name, sku, quantity, unit, notes, id],
+       set code = coalesce(nullif(code, ''), $1),
+           box_id = $2, shelf_id = $3, name = $4, sku = $5, quantity = $6,
+           unit = $7, notes = $8, updated_at = now()
+       where id = $9`,
+      [code, boxId, shelfId, name, sku, quantity, unit, notes, id],
     );
   }
   const [part] = await sql<Part>(`select * from parts where id = $1`, [id]);
