@@ -151,7 +151,7 @@ export default function BestandClient() {
                 <th className="px-3 py-2 font-semibold">Regal</th>
                 <th className="px-3 py-2 font-semibold">Behälter</th>
                 <th className="px-3 py-2 font-semibold">Teil</th>
-                <th className="px-3 py-2 font-semibold">SKU</th>
+                <th className="px-3 py-2 font-semibold">Art.-Nr.</th>
                 <th className="px-3 py-2 font-semibold text-right">Menge</th>
                 <th className="px-3 py-2 font-semibold">Einheit</th>
               </tr>
