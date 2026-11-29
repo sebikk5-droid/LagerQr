@@ -56,16 +56,26 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Falsches Passwort." }, { status: 401 });
   }
 
-  await recordAuthAttempt(clientKey, "login_ok");
-  const token = await createSession();
-  const response = NextResponse.json({
-    ok: true,
-    next: safeInternalPath(body.next),
-  });
-  response.cookies.set(
-    ACCESS_COOKIE,
-    token,
-    sessionCookieOptions(60 * 60 * 24 * 30),
-  );
-  return response;
+  try {
+    await recordAuthAttempt(clientKey, "login_ok");
+    const token = await createSession();
+    const response = NextResponse.json({
+      ok: true,
+      next: safeInternalPath(body.next),
+    });
+    response.cookies.set(
+      ACCESS_COOKIE,
+      token,
+      sessionCookieOptions(60 * 60 * 24 * 30),
+    );
+    return response;
+  } catch {
+    return NextResponse.json(
+      {
+        error:
+          "Datenbank nicht erreichbar. DATABASE_URL / Neon prüfen und erneut versuchen.",
+      },
+      { status: 503 },
+    );
+  }
 }

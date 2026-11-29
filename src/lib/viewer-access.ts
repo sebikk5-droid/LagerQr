@@ -1,19 +1,25 @@
 import { cookies, headers } from "next/headers";
-import { getIdentity } from "../../cursor/identity";
 import { ACCESS_COOKIE, verifySessionCookie } from "@/lib/access";
 
 /**
- * Owner on a Private Cursor app arrives with a signed Cursor identity — no PIN.
- * Public visitors need a firm-PIN session cookie.
+ * On Cursor Private apps, signed identity can unlock access.
+ * On Vercel/public hosts there is no Cursor identity — firm password session only.
  */
 export async function hasViewerAccess(
   request?: Request,
   sessionCookie?: string,
 ): Promise<boolean> {
-  const identity = request
-    ? await getIdentity(request)
-    : await getIdentity(await headers());
-  if (identity.verified) return true;
+  if (process.env.CURSOR_APP_ID?.trim()) {
+    try {
+      const { getIdentity } = await import("../../cursor/identity");
+      const identity = request
+        ? await getIdentity(request)
+        : await getIdentity(await headers());
+      if (identity.verified) return true;
+    } catch {
+      // Fall through to session cookie.
+    }
+  }
   return verifySessionCookie(sessionCookie);
 }
 

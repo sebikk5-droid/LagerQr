@@ -5,6 +5,10 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   allowedDevOrigins: ["127.0.0.1"],
   serverExternalPackages: ["@electric-sql/pglite", "pg"],
+  outputFileTracingIncludes: {
+    "/api/**/*": ["./migrations/**/*"],
+    "/*": ["./migrations/**/*"],
+  },
   turbopack: {
     rules: {
       "*.css": {
