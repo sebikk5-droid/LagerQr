@@ -63,9 +63,13 @@ class InventoryDB extends Dexie {
         meta: "key",
       })
       .upgrade(async (tx) => {
-        const shelves = await tx.table("shelves").orderBy("created_at").toArray();
+        // Do not orderBy("created_at") — that field is not indexed on shelves.
+        const shelves = (await tx.table("shelves").toArray()) as Shelf[];
+        shelves.sort((a, b) =>
+          (a.created_at || "").localeCompare(b.created_at || ""),
+        );
         let n = 0;
-        for (const shelf of shelves as Shelf[]) {
+        for (const shelf of shelves) {
           if (shelf.code) continue;
           n += 1;
           shelf.code = `REGAL-${String(n).padStart(2, "0")}`;
@@ -89,6 +93,37 @@ class InventoryDB extends Dexie {
           n += 1;
           part.code = `TEIL-${String(n).padStart(2, "0")}`;
           await tx.table("parts").put(part);
+        }
+      });
+    // Safety net after fixing v3 orderBy(created_at) SchemaError.
+    this.version(5)
+      .stores({
+        shelves: "id, name, code",
+        boxes: "id, shelf_id, code",
+        parts: "id, box_id, shelf_id, code, sku",
+        adjustments: "id, part_id, created_at",
+        outbox: "id, created_at",
+        meta: "key",
+      })
+      .upgrade(async (tx) => {
+        const shelves = (await tx.table("shelves").toArray()) as Shelf[];
+        shelves.sort((a, b) =>
+          (a.created_at || "").localeCompare(b.created_at || ""),
+        );
+        const used = new Set(
+          shelves.map((s) => (s.code || "").toUpperCase()).filter(Boolean),
+        );
+        let n = 0;
+        for (const shelf of shelves) {
+          if (shelf.code) continue;
+          let code = "";
+          do {
+            n += 1;
+            code = `REGAL-${String(n).padStart(2, "0")}`;
+          } while (used.has(code));
+          used.add(code);
+          shelf.code = code;
+          await tx.table("shelves").put(shelf);
         }
       });
   }
