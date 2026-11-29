@@ -1,16 +1,10 @@
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import {
-  ACCESS_COOKIE,
-  safeInternalPath,
-  verifyAccessCookie,
-} from "@/lib/access";
+import { safeInternalPath } from "@/lib/access";
+import { hasPageAccess } from "@/lib/viewer-access";
 
-/** Node-runtime page guard (secrets available here — avoids Edge redirect loops). */
+/** Allow Cursor-signed Private viewers, else require firm-PIN session. */
 export async function requirePageAccess(nextPath: string = "/") {
-  const jar = await cookies();
-  const ok = await verifyAccessCookie(jar.get(ACCESS_COOKIE)?.value);
-  if (ok) return;
+  if (await hasPageAccess()) return;
 
   const next = safeInternalPath(nextPath);
   redirect(`/login?next=${encodeURIComponent(next)}`);

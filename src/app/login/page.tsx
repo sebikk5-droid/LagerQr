@@ -64,7 +64,7 @@ function LoginForm() {
           Firmen-PIN
         </h1>
         <p className="text-sm text-muted-foreground">
-          Zugang nur für Mitarbeiter mit dem gemeinsamen Code.
+          Gemeinsamer Firmen-PIN (mind. 8 Zeichen mit Buchstabe, oder 12+ Ziffern).
         </p>
       </div>
 

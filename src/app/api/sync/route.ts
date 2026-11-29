@@ -3,8 +3,8 @@ import { requireAccess } from "@/lib/api-guard";
 import { sql } from "@/lib/db";
 import type { Adjustment, Box, Part, Shelf } from "@/lib/types";
 
-export async function GET() {
-  const denied = await requireAccess();
+export async function GET(request: Request) {
+  const denied = await requireAccess(request);
   if (denied) return denied;
 
   const shelves = await sql<Shelf>(`select * from shelves order by name asc`);

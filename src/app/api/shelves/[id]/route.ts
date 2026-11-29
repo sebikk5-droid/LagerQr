@@ -5,8 +5,8 @@ import type { Box, Shelf } from "@/lib/types";
 
 type Params = { params: Promise<{ id: string }> };
 
-export async function GET(_request: Request, { params }: Params) {
-  const denied = await requireAccess();
+export async function GET(request: Request, { params }: Params) {
+  const denied = await requireAccess(request);
   if (denied) return denied;
 
   const { id } = await params;

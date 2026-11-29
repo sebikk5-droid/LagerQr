@@ -4,8 +4,8 @@ import { sql } from "@/lib/db";
 import { newId } from "@/lib/ids";
 import type { Shelf } from "@/lib/types";
 
-export async function GET() {
-  const denied = await requireAccess();
+export async function GET(request: Request) {
+  const denied = await requireAccess(request);
   if (denied) return denied;
 
   const shelves = await sql<Shelf>(

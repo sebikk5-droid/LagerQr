@@ -1,14 +1,16 @@
+import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { ACCESS_COOKIE } from "@/lib/access";
+import {
+  ACCESS_COOKIE,
+  destroySession,
+  sessionCookieOptions,
+} from "@/lib/access";
 
 export async function POST() {
+  const jar = await cookies();
+  await destroySession(jar.get(ACCESS_COOKIE)?.value);
+
   const response = NextResponse.json({ ok: true });
-  response.cookies.set(ACCESS_COOKIE, "", {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 0,
-  });
+  response.cookies.set(ACCESS_COOKIE, "", sessionCookieOptions(0));
   return response;
 }

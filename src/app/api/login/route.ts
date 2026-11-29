@@ -1,42 +1,26 @@
 import { NextResponse } from "next/server";
 import {
   ACCESS_COOKIE,
-  accessTokenForPin,
-  getAccessPin,
+  clientKeyFromRequest,
+  createSession,
+  isConfiguredPinStrong,
   isPinConfigured,
   pinMatches,
+  recordAuthAttempt,
   safeInternalPath,
+  sessionCookieOptions,
+  tooManyFailedLogins,
 } from "@/lib/access";
 
-const attempts = new Map<string, { count: number; resetAt: number }>();
-
-function clientKey(request: Request) {
-  return (
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    request.headers.get("x-real-ip") ||
-    "local"
-  );
-}
-
-function rateLimited(key: string): boolean {
-  const now = Date.now();
-  const row = attempts.get(key);
-  if (!row || row.resetAt < now) {
-    attempts.set(key, { count: 1, resetAt: now + 15 * 60 * 1000 });
-    return false;
-  }
-  row.count += 1;
-  return row.count > 20;
-}
-
 export async function GET() {
-  // Do not reveal whether a fallback or secret is configured.
+  // Do not reveal PIN configuration or strength publicly.
   return NextResponse.json({ ok: true });
 }
 
 export async function POST(request: Request) {
-  const key = clientKey(request);
-  if (rateLimited(key)) {
+  const clientKey = clientKeyFromRequest(request);
+
+  if (await tooManyFailedLogins(clientKey)) {
     return NextResponse.json(
       { error: "Zu viele Versuche. Bitte später erneut." },
       { status: 429 },
@@ -50,26 +34,37 @@ export async function POST(request: Request) {
     );
   }
 
+  if (!isConfiguredPinStrong()) {
+    return NextResponse.json(
+      {
+        error:
+          "Server-PIN ist zu schwach. Mindestens 8 Zeichen mit Buchstabe, oder 12+ Ziffern.",
+      },
+      { status: 503 },
+    );
+  }
+
   const body = (await request.json().catch(() => ({}))) as {
     pin?: string;
     next?: string;
   };
   const pin = body.pin?.trim() ?? "";
+
   if (!(await pinMatches(pin))) {
+    await recordAuthAttempt(clientKey, "login_fail");
     return NextResponse.json({ error: "Falscher PIN." }, { status: 401 });
   }
 
+  await recordAuthAttempt(clientKey, "login_ok");
+  const token = await createSession();
   const response = NextResponse.json({
     ok: true,
     next: safeInternalPath(body.next),
   });
-  response.cookies.set(ACCESS_COOKIE, await accessTokenForPin(getAccessPin()), {
-    httpOnly: true,
-    sameSite: "lax",
-    // Hosted apps are always HTTPS; local dev stays non-secure.
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 60 * 60 * 24 * 30,
-  });
+  response.cookies.set(
+    ACCESS_COOKIE,
+    token,
+    sessionCookieOptions(60 * 60 * 24 * 30),
+  );
   return response;
 }

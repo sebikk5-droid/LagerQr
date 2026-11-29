@@ -5,8 +5,8 @@ import type { Adjustment, Box, Part } from "@/lib/types";
 
 type Params = { params: Promise<{ code: string }> };
 
-export async function GET(_request: Request, { params }: Params) {
-  const denied = await requireAccess();
+export async function GET(request: Request, { params }: Params) {
+  const denied = await requireAccess(request);
   if (denied) return denied;
 
   const { code } = await params;
