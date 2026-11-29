@@ -2,7 +2,7 @@ export function newId(prefix: string): string {
   return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
 }
 
-/** Behälter-Code, z. B. BH-A-01 (alte BOX-… Codes bleiben gültig). */
+/** Behälter-Code, z. B. BEHÄLTER-A-01 (alte BOX-/BH- Codes bleiben gültig). */
 export function makeBoxCode(shelfName: string, existingCodes: string[]): string {
   const letter =
     shelfName
@@ -11,8 +11,11 @@ export function makeBoxCode(shelfName: string, existingCodes: string[]): string 
       .trim()
       .charAt(0)
       .toUpperCase() || "X";
-  const prefix = `BH-${letter}-`;
-  const legacy = new RegExp(`^(?:BH|BOX)-${letter}-(\\d+)$`, "i");
+  const prefix = `BEHÄLTER-${letter}-`;
+  const legacy = new RegExp(
+    `^(?:BEHÄLTER|BEHAELTER|BH|BOX)-${letter}-(\\d+)$`,
+    "i",
+  );
   let max = 0;
   for (const code of existingCodes) {
     const match = code.match(legacy);
