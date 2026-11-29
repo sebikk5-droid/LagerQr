@@ -345,6 +345,71 @@ export async function getPartByCode(code: string): Promise<Part | null> {
   return part ?? null;
 }
 
+export type PartLocationHit = {
+  part: Part;
+  shelfName: string;
+  shelfId: string | null;
+  boxCode: string | null;
+  boxName: string | null;
+  locationLabel: string;
+};
+
+/** Live search by name, Art.-Nr., TEIL-code — with Regal / Behälter location. */
+export async function searchParts(query: string): Promise<PartLocationHit[]> {
+  const q = query.trim().toLowerCase();
+  if (q.length < 1) return [];
+
+  await ensureLocalPartCodes();
+  const db = getLocalDb();
+  const [parts, shelves, boxes] = await Promise.all([
+    db.parts.toArray(),
+    db.shelves.toArray(),
+    db.boxes.toArray(),
+  ]);
+  const shelfById = new Map(shelves.map((s) => [s.id, s]));
+  const boxById = new Map(boxes.map((b) => [b.id, b]));
+
+  const hits: PartLocationHit[] = [];
+  for (const part of parts) {
+    const hay = [
+      part.name,
+      part.sku,
+      part.code,
+      part.notes,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+    if (!hay.includes(q)) continue;
+
+    const box = part.box_id ? boxById.get(part.box_id) : undefined;
+    const shelfId = box?.shelf_id || part.shelf_id || null;
+    const shelf = shelfId ? shelfById.get(shelfId) : undefined;
+    const shelfName = shelf?.name || "Ohne Regal";
+    const boxCode = box?.code ?? null;
+    const boxName = box?.name ?? null;
+    const locationLabel = box
+      ? `${shelfName} · Behälter ${box.code}`
+      : `${shelfName} · direkt am Regal`;
+
+    hits.push({
+      part,
+      shelfName,
+      shelfId,
+      boxCode,
+      boxName,
+      locationLabel,
+    });
+  }
+
+  hits.sort((a, b) => {
+    const byName = a.part.name.localeCompare(b.part.name, "de");
+    if (byName !== 0) return byName;
+    return a.locationLabel.localeCompare(b.locationLabel, "de");
+  });
+  return hits.slice(0, 50);
+}
+
 export async function createPart(input: {
   box_id?: string;
   shelf_id?: string;

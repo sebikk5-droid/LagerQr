@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   ArrowRight,
@@ -9,21 +10,26 @@ import {
   Download,
   Package,
   ScanLine,
+  Search,
   Sparkles,
 } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { cn } from "cn";
 import type { Shelf } from "@/lib/types";
-import { listShelves } from "@/lib/inventory";
+import { listShelves, searchParts, type PartLocationHit } from "@/lib/inventory";
 import { useOffline } from "@/components/offline-provider";
 
 export default function HomePage() {
+  const router = useRouter();
   const { lastMessage } = useOffline();
   const [shelves, setShelves] = useState<Shelf[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [exportMsg, setExportMsg] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [hits, setHits] = useState<PartLocationHit[]>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -45,10 +51,80 @@ export default function HomePage() {
     };
   }, [lastMessage]);
 
+  useEffect(() => {
+    let cancelled = false;
+    const q = query.trim();
+    if (q.length < 1) {
+      setHits([]);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void searchParts(q).then((data) => {
+        if (!cancelled) setHits(data.slice(0, 8));
+      });
+    }, 150);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [query, lastMessage]);
+
   const boxTotal = shelves.reduce((sum, s) => sum + Number(s.box_count ?? 0), 0);
 
   return (
     <div className="space-y-8">
+      <section className="space-y-3 rounded-2xl border border-border/80 bg-card/80 px-4 py-4">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="font-semibold tracking-tight">Artikel suchen</h2>
+          <Link
+            href="/suchen"
+            className="text-xs text-muted-foreground hover:text-foreground"
+          >
+            Alle Treffer
+          </Link>
+        </div>
+        <div className="relative">
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && query.trim()) {
+                router.push(`/suchen?q=${encodeURIComponent(query.trim())}`);
+              }
+            }}
+            placeholder="Name oder Art.-Nr. — wo liegt es?"
+            className="h-11 pl-10"
+            autoComplete="off"
+          />
+        </div>
+        {query.trim() && hits.length === 0 ? (
+          <p className="text-xs text-muted-foreground">Kein Treffer.</p>
+        ) : null}
+        {hits.length > 0 ? (
+          <ul className="divide-y divide-border/60 overflow-hidden rounded-xl border border-border/60">
+            {hits.map((hit) => (
+              <li key={hit.part.id}>
+                <Link
+                  href={`/teil/${encodeURIComponent(hit.part.code || hit.part.id)}`}
+                  className="flex items-center justify-between gap-3 px-3 py-2.5 hover:bg-muted/40"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium">{hit.part.name}</p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {hit.locationLabel}
+                    </p>
+                  </div>
+                  <span className="shrink-0 font-mono text-sm tabular-nums">
+                    {Number(hit.part.quantity)} {hit.part.unit || "Stk"}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </section>
+
       <section className="relative overflow-hidden rounded-3xl border border-border/80 bg-[linear-gradient(145deg,#1b2d45_0%,#243b55_48%,#3a4d3a_100%)] px-6 py-8 text-white shadow-lg">
         <div
           className="pointer-events-none absolute inset-0 opacity-30"
