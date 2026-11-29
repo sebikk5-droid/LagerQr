@@ -1,30 +1,19 @@
-import { Suspense } from "react";
-import { AuthGate } from "@/components/auth-gate";
-import ShelfDetailPage from "./shelf-client";
+"use client";
 
-type Props = { params: Promise<{ id: string }> };
+import { useEffect } from "react";
+import { useParams, useRouter } from "next/navigation";
 
-async function Gate({ params }: Props) {
-  const { id } = await params;
+/** Old shelf detail URLs open the compact Regale list instead. */
+export default function Page() {
+  const params = useParams<{ id: string }>();
+  const router = useRouter();
+
+  useEffect(() => {
+    const id = params.id;
+    router.replace(id ? `/regaly?open=${encodeURIComponent(id)}` : "/regaly");
+  }, [params.id, router]);
+
   return (
-    <AuthGate path={`/regaly/${id}`}>
-      <ShelfDetailPage />
-    </AuthGate>
-  );
-}
-
-export default function Page({ params }: Props) {
-  return (
-    <Suspense
-      fallback={
-        <div className="space-y-2">
-          <div className="h-8 w-32 animate-pulse rounded-lg bg-muted/70" />
-          <div className="h-16 animate-pulse rounded-2xl bg-muted/70" />
-          <div className="h-16 animate-pulse rounded-2xl bg-muted/70" />
-        </div>
-      }
-    >
-      <Gate params={params} />
-    </Suspense>
+    <div className="h-24 animate-pulse rounded-2xl bg-muted/70" aria-hidden />
   );
 }

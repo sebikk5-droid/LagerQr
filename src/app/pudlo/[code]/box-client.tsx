@@ -210,11 +210,11 @@ export default function BoxPage() {
     <div className="space-y-6">
       <div className="space-y-3">
         <Link
-          href={`/regaly/${box.shelf_id}`}
+          href={`/regaly?open=${encodeURIComponent(box.shelf_id)}`}
           className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="size-3.5" />
-          {box.shelf_name || "Regal"}
+          {box.shelf_name || "Regale"}
         </Link>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>

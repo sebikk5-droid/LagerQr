@@ -66,6 +66,27 @@ export async function listShelves(): Promise<Shelf[]> {
   return withCounts.sort((a, b) => a.name.localeCompare(b.name, "de"));
 }
 
+/** Shelves with nested boxes — for the compact Regale browser. */
+export async function listShelvesWithBoxes(): Promise<
+  { shelf: Shelf; boxes: Box[] }[]
+> {
+  const shelves = await listShelves();
+  const db = getLocalDb();
+  return Promise.all(
+    shelves.map(async (shelf) => {
+      const boxes = await db.boxes.where("shelf_id").equals(shelf.id).toArray();
+      const withCounts = await Promise.all(
+        boxes.map(async (box) => ({
+          ...box,
+          part_count: await db.parts.where("box_id").equals(box.id).count(),
+        })),
+      );
+      withCounts.sort((a, b) => a.code.localeCompare(b.code));
+      return { shelf, boxes: withCounts };
+    }),
+  );
+}
+
 export async function getShelf(id: string) {
   const db = getLocalDb();
   const shelf = await db.shelves.get(id);

@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Package, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronRight, Plus, Trash2 } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,27 +16,50 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "cn";
-import type { Shelf } from "@/lib/types";
-import { createShelf, deleteShelf, listShelves } from "@/lib/inventory";
+import type { Box, Shelf } from "@/lib/types";
+import {
+  createBox,
+  createShelf,
+  deleteBox,
+  deleteShelf,
+  listShelvesWithBoxes,
+} from "@/lib/inventory";
 import { useOffline } from "@/components/offline-provider";
+
+type ShelfGroup = { shelf: Shelf; boxes: Box[] };
 
 export default function ShelvesPage() {
   const { lastMessage } = useOffline();
-  const [shelves, setShelves] = useState<Shelf[]>([]);
+  const search = useSearchParams();
+  const openFromUrl = search.get("open");
+  const [groups, setGroups] = useState<ShelfGroup[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [open, setOpen] = useState(false);
-  const [name, setName] = useState("");
-  const [location, setLocation] = useState("");
+  const [openShelfId, setOpenShelfId] = useState<string | null>(openFromUrl);
+
+  const [shelfOpen, setShelfOpen] = useState(false);
+  const [shelfName, setShelfName] = useState("");
+  const [shelfLoc, setShelfLoc] = useState("");
+  const [boxOpen, setBoxOpen] = useState(false);
+  const [boxShelfId, setBoxShelfId] = useState<string | null>(null);
+  const [boxName, setBoxName] = useState("");
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   async function load() {
     setLoading(true);
     setError(null);
     try {
-      setShelves(await listShelves());
+      const data = await listShelvesWithBoxes();
+      setGroups(data);
+      setOpenShelfId((prev) => {
+        const preferred = openFromUrl || prev;
+        if (preferred && data.some((g) => g.shelf.id === preferred)) {
+          return preferred;
+        }
+        return data.length === 1 ? data[0].shelf.id : prev;
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Ladefehler");
     } finally {
@@ -45,37 +69,21 @@ export default function ShelvesPage() {
 
   useEffect(() => {
     void load();
-  }, [lastMessage]);
-
-  async function removeShelf(shelf: Shelf) {
-    const ok = window.confirm(
-      `Regal „${shelf.name}“ wirklich löschen?\nAlle Behälter und Teile darin werden mitgelöscht.`,
-    );
-    if (!ok) return;
-    setDeletingId(shelf.id);
-    setError(null);
-    try {
-      await deleteShelf(shelf.id);
-      setShelves((prev) => prev.filter((s) => s.id !== shelf.id));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Löschfehler");
-    } finally {
-      setDeletingId(null);
-    }
-  }
+    // openFromUrl used inside load for initial expand
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lastMessage, openFromUrl]);
 
   async function saveShelf() {
-    if (!name.trim() || saving) return;
+    if (!shelfName.trim() || saving) return;
     setSaving(true);
     setFormError(null);
     try {
-      const shelf = await createShelf({ name, location });
-      setShelves((prev) =>
-        [...prev, shelf].sort((a, b) => a.name.localeCompare(b.name, "de")),
-      );
-      setOpen(false);
-      setName("");
-      setLocation("");
+      const shelf = await createShelf({ name: shelfName, location: shelfLoc });
+      setShelfOpen(false);
+      setShelfName("");
+      setShelfLoc("");
+      setOpenShelfId(shelf.id);
+      await load();
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "Speicherfehler");
     } finally {
@@ -83,24 +91,80 @@ export default function ShelvesPage() {
     }
   }
 
+  async function saveBox() {
+    if (!boxShelfId || !boxName.trim() || saving) return;
+    setSaving(true);
+    setFormError(null);
+    try {
+      await createBox({ shelf_id: boxShelfId, name: boxName, notes: "" });
+      setBoxOpen(false);
+      setBoxName("");
+      setOpenShelfId(boxShelfId);
+      setBoxShelfId(null);
+      await load();
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "Speicherfehler");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function removeShelf(shelf: Shelf) {
+    const ok = window.confirm(
+      `Regal „${shelf.name}“ löschen? Alle Behälter und Teile darin werden mitgelöscht.`,
+    );
+    if (!ok) return;
+    setBusyId(shelf.id);
+    try {
+      await deleteShelf(shelf.id);
+      if (openShelfId === shelf.id) setOpenShelfId(null);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Löschfehler");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function removeBox(box: Box) {
+    const ok = window.confirm(
+      `Behälter „${box.name}“ (${box.code}) löschen? Alle Teile darin werden mitgelöscht.`,
+    );
+    if (!ok) return;
+    setBusyId(box.id);
+    try {
+      await deleteBox(box.code);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Löschfehler");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  function openAddBox(shelfId: string) {
+    setBoxShelfId(shelfId);
+    setBoxName("");
+    setFormError(null);
+    setBoxOpen(true);
+  }
+
   return (
-    <div className="space-y-5">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h1 className="font-heading text-2xl font-semibold tracking-tight">
-            Regale
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Lager organisieren: Regal → Behälter mit QR → Teile.
-          </p>
-        </div>
+    <div className="space-y-4">
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="font-heading text-2xl font-semibold tracking-tight">
+          Regale
+        </h1>
         <button
           type="button"
-          className={cn(buttonVariants())}
-          onClick={() => setOpen(true)}
+          className={cn(buttonVariants({ size: "sm" }))}
+          onClick={() => {
+            setFormError(null);
+            setShelfOpen(true);
+          }}
         >
           <Plus className="size-4" />
-          Neues Regal
+          Regal
         </button>
       </div>
 
@@ -113,85 +177,214 @@ export default function ShelvesPage() {
       {loading ? (
         <div className="space-y-2">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="h-16 animate-pulse rounded-2xl bg-muted/70" />
+            <div key={i} className="h-12 animate-pulse rounded-xl bg-muted/70" />
           ))}
         </div>
-      ) : shelves.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-border bg-card/50 px-4 py-10 text-center">
-          <p className="font-medium">Keine Regale</p>
+      ) : groups.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-border px-4 py-10 text-center">
+          <p className="font-medium">Noch kein Regal</p>
           <p className="mt-1 text-sm text-muted-foreground">
-            Lege das erste Regal an, um mit der Inventur zu starten.
+            Zuerst Regal anlegen, dann Behälter darunter.
           </p>
+          <button
+            type="button"
+            className={cn(buttonVariants(), "mt-4")}
+            onClick={() => setShelfOpen(true)}
+          >
+            <Plus className="size-4" />
+            Regal hinzufügen
+          </button>
         </div>
       ) : (
-        <ul className="space-y-2">
-          {shelves.map((shelf) => (
-            <li
-              key={shelf.id}
-              className="flex items-stretch gap-2 rounded-2xl border border-border/80 bg-card/80 pr-2 transition hover:border-primary/30 hover:bg-card"
-            >
-              <Link
-                href={`/regaly/${shelf.id}`}
-                className="flex min-w-0 flex-1 items-center justify-between gap-3 px-4 py-3"
-              >
-                <div className="min-w-0">
-                  <p className="font-medium">{shelf.name}</p>
-                  <p className="text-sm text-muted-foreground">
-                    {shelf.location || "Ohne Standort"}
-                  </p>
+        <ul className="divide-y divide-border/80 overflow-hidden rounded-2xl border border-border/80 bg-card/80">
+          {groups.map(({ shelf, boxes }) => {
+            const open = openShelfId === shelf.id;
+            return (
+              <li key={shelf.id}>
+                <div className="flex items-stretch">
+                  <button
+                    type="button"
+                    className="flex min-w-0 flex-1 items-center gap-2 px-3 py-3 text-left hover:bg-muted/40"
+                    onClick={() =>
+                      setOpenShelfId((prev) =>
+                        prev === shelf.id ? null : shelf.id,
+                      )
+                    }
+                    aria-expanded={open}
+                  >
+                    {open ? (
+                      <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
+                    ) : (
+                      <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+                    )}
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium">
+                        {shelf.name}
+                      </span>
+                      {shelf.location ? (
+                        <span className="block truncate text-xs text-muted-foreground">
+                          {shelf.location}
+                        </span>
+                      ) : null}
+                    </span>
+                    <span className="shrink-0 text-xs text-muted-foreground">
+                      {boxes.length}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    className="px-3 text-muted-foreground hover:text-destructive"
+                    aria-label={`Regal ${shelf.name} löschen`}
+                    disabled={busyId === shelf.id}
+                    onClick={() => void removeShelf(shelf)}
+                  >
+                    <Trash2 className="size-4" />
+                  </button>
                 </div>
-                <span className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-muted px-2 py-1 text-xs font-medium text-muted-foreground">
-                  <Package className="size-3.5" />
-                  {shelf.box_count ?? 0} Beh.
-                </span>
-              </Link>
-              <button
-                type="button"
-                className={cn(
-                  buttonVariants({ variant: "ghost", size: "icon" }),
-                  "my-auto text-muted-foreground hover:text-destructive",
-                )}
-                disabled={deletingId === shelf.id}
-                aria-label={`Regal ${shelf.name} löschen`}
-                onClick={() => void removeShelf(shelf)}
-              >
-                <Trash2 className="size-4" />
-              </button>
-            </li>
-          ))}
+
+                {open ? (
+                  <div className="border-t border-border/60 bg-muted/20 pb-2">
+                    {boxes.length === 0 ? (
+                      <p className="px-4 py-3 text-sm text-muted-foreground">
+                        Keine Behälter — einen hinzufügen.
+                      </p>
+                    ) : (
+                      <ul>
+                        {boxes.map((box) => (
+                          <li key={box.id} className="flex items-stretch">
+                            <Link
+                              href={`/pudlo/${encodeURIComponent(box.code)}`}
+                              className="flex min-w-0 flex-1 items-center gap-3 px-4 py-2.5 pl-9 hover:bg-muted/50"
+                            >
+                              <span className="min-w-0 flex-1">
+                                <span className="block font-mono text-xs font-semibold tracking-wide text-amber-800">
+                                  {box.code}
+                                </span>
+                                <span className="block truncate text-sm">
+                                  {box.name}
+                                </span>
+                              </span>
+                              <span className="shrink-0 text-xs text-muted-foreground">
+                                {box.part_count ?? 0} Teile
+                              </span>
+                            </Link>
+                            <button
+                              type="button"
+                              className="px-3 text-muted-foreground hover:text-destructive"
+                              aria-label={`Behälter ${box.code} löschen`}
+                              disabled={busyId === box.id}
+                              onClick={() => void removeBox(box)}
+                            >
+                              <Trash2 className="size-3.5" />
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    <div className="px-4 pt-1 pb-1">
+                      <button
+                        type="button"
+                        className={cn(
+                          buttonVariants({ variant: "outline", size: "sm" }),
+                          "w-full",
+                        )}
+                        onClick={() => openAddBox(shelf.id)}
+                      >
+                        <Plus className="size-3.5" />
+                        Behälter
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
+              </li>
+            );
+          })}
         </ul>
       )}
 
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={shelfOpen} onOpenChange={setShelfOpen}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Neues Regal</DialogTitle>
-            <DialogDescription>
-              Name und Standort im Lager / in der Werkstatt.
-            </DialogDescription>
+            <DialogDescription>Kurzer Name reicht.</DialogDescription>
           </DialogHeader>
           <div className="space-y-3 py-3">
             <div className="space-y-1.5">
               <Label htmlFor="shelf-name">Name</Label>
               <Input
                 id="shelf-name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="z. B. Regal D"
+                value={shelfName}
+                onChange={(e) => setShelfName(e.target.value)}
+                placeholder="z. B. Regal A"
                 autoFocus
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="shelf-loc">Standort</Label>
-              <Input
-                id="shelf-loc"
-                value={location}
-                onChange={(e) => setLocation(e.target.value)}
-                placeholder="z. B. Lager — Rückwand"
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
                     e.preventDefault();
                     void saveShelf();
+                  }
+                }}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="shelf-loc">Standort (optional)</Label>
+              <Input
+                id="shelf-loc"
+                value={shelfLoc}
+                onChange={(e) => setShelfLoc(e.target.value)}
+                placeholder="z. B. Halle links"
+              />
+            </div>
+            {formError ? (
+              <p className="text-sm text-destructive">{formError}</p>
+            ) : null}
+          </div>
+          <DialogFooter>
+            <button
+              type="button"
+              className={cn(buttonVariants({ variant: "outline" }))}
+              onClick={() => setShelfOpen(false)}
+            >
+              Abbrechen
+            </button>
+            <button
+              type="button"
+              className={cn(buttonVariants())}
+              disabled={saving || !shelfName.trim()}
+              onClick={() => void saveShelf()}
+            >
+              {saving ? "Speichern…" : "Hinzufügen"}
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={boxOpen}
+        onOpenChange={(next) => {
+          setBoxOpen(next);
+          if (!next) setBoxShelfId(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Neuer Behälter</DialogTitle>
+            <DialogDescription>
+              QR-Code wird automatisch vergeben.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="box-name">Name</Label>
+              <Input
+                id="box-name"
+                value={boxName}
+                onChange={(e) => setBoxName(e.target.value)}
+                placeholder="z. B. Box 1"
+                autoFocus
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    void saveBox();
                   }
                 }}
               />
@@ -204,15 +397,15 @@ export default function ShelvesPage() {
             <button
               type="button"
               className={cn(buttonVariants({ variant: "outline" }))}
-              onClick={() => setOpen(false)}
+              onClick={() => setBoxOpen(false)}
             >
               Abbrechen
             </button>
             <button
               type="button"
               className={cn(buttonVariants())}
-              disabled={saving || !name.trim()}
-              onClick={() => void saveShelf()}
+              disabled={saving || !boxName.trim()}
+              onClick={() => void saveBox()}
             >
               {saving ? "Speichern…" : "Hinzufügen"}
             </button>

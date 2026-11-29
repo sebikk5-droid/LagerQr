@@ -216,7 +216,7 @@ export default function HomePage() {
             {shelves.slice(0, 5).map((shelf) => (
               <li key={shelf.id}>
                 <Link
-                  href={`/regaly/${shelf.id}`}
+                  href={`/regaly?open=${encodeURIComponent(shelf.id)}`}
                   className="flex items-center justify-between gap-3 rounded-2xl border border-border/80 bg-card/80 px-4 py-3 transition hover:border-primary/30 hover:bg-card"
                 >
                   <div>
