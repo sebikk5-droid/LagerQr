@@ -54,15 +54,38 @@ export function OfflineProvider({ children }: { children: React.ReactNode }) {
     update();
     window.addEventListener("online", update);
     window.addEventListener("offline", update);
+
+    const pullIfVisible = () => {
+      if (document.visibilityState === "visible" && navigator.onLine) {
+        void sync();
+      }
+    };
+
     const onOnline = () => {
       void sync();
     };
+    const onFocus = () => {
+      pullIfVisible();
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") pullIfVisible();
+    };
+
     window.addEventListener("online", onOnline);
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisible);
     void sync();
+
+    // Other devices' changes land in cloud — pull periodically while tab is open.
+    const timer = window.setInterval(pullIfVisible, 20_000);
+
     return () => {
       window.removeEventListener("online", update);
       window.removeEventListener("offline", update);
       window.removeEventListener("online", onOnline);
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.clearInterval(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
