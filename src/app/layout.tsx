@@ -4,6 +4,7 @@ import { DM_Sans, IBM_Plex_Mono } from "next/font/google";
 import { AppNav } from "@/components/app-nav";
 import { OfflineProvider } from "@/components/offline-provider";
 import { PwaRegister } from "@/components/pwa-register";
+import { APP_VERSION } from "@/lib/version";
 import "./globals.css";
 
 const dmSans = DM_Sans({
@@ -62,6 +63,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6">
           <OfflineProvider>{children}</OfflineProvider>
         </main>
+        <footer className="print:hidden mx-auto w-full max-w-3xl px-4 pb-5 pt-1 text-center text-[11px] text-muted-foreground">
+          LagerQR · v{APP_VERSION}
+        </footer>
       </body>
     </html>
   );
