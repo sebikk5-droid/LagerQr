@@ -160,7 +160,7 @@ export function QrScanner() {
               id="manual-code"
               value={manual}
               onChange={(e) => setManual(e.target.value)}
-              placeholder="z. B. BOX-A-01"
+              placeholder="z. B. BH-A-01"
               autoCapitalize="characters"
               className="font-mono uppercase"
             />
