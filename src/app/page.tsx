@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import { AuthGate } from "@/components/auth-gate";
 import HomePage from "./home-client";
 
 export default function Page() {
@@ -12,9 +11,7 @@ export default function Page() {
         </div>
       }
     >
-      <AuthGate path="/">
-        <HomePage />
-      </AuthGate>
+      <HomePage />
     </Suspense>
   );
 }

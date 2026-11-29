@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { Boxes, Home, LogOut, QrCode, ScanLine } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { Boxes, Home, QrCode, ScanLine } from "lucide-react";
 import { cn } from "cn";
 
 const links = [
@@ -13,15 +13,8 @@ const links = [
 
 export function AppNav() {
   const pathname = usePathname();
-  const router = useRouter();
 
   if (pathname === "/login") return null;
-
-  async function logout() {
-    await fetch("/api/logout", { method: "POST" });
-    router.replace("/login");
-    router.refresh();
-  }
 
   return (
     <header className="sticky top-0 z-40 border-b border-border/70 bg-[color-mix(in_oklch,var(--background),var(--primary)_4%)]/90 backdrop-blur-md">
@@ -56,14 +49,6 @@ export function AppNav() {
               </Link>
             );
           })}
-          <button
-            type="button"
-            onClick={() => void logout()}
-            className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
-            aria-label="Abmelden"
-          >
-            <LogOut className="size-4" />
-          </button>
         </nav>
       </div>
     </header>

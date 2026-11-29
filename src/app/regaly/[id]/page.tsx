@@ -1,19 +1,7 @@
 import { Suspense } from "react";
-import { AuthGate } from "@/components/auth-gate";
 import ShelfDetailPage from "./shelf-client";
 
-type Props = { params: Promise<{ id: string }> };
-
-async function Gate({ params }: Props) {
-  const { id } = await params;
-  return (
-    <AuthGate path={`/regaly/${id}`}>
-      <ShelfDetailPage />
-    </AuthGate>
-  );
-}
-
-export default function Page({ params }: Props) {
+export default function Page() {
   return (
     <Suspense
       fallback={
@@ -24,7 +12,7 @@ export default function Page({ params }: Props) {
         </div>
       }
     >
-      <Gate params={params} />
+      <ShelfDetailPage />
     </Suspense>
   );
 }

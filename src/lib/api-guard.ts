@@ -1,36 +1,18 @@
-import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import {
-  ACCESS_COOKIE,
-  clientKeyFromRequest,
-  recordAuthAttempt,
-  tooManyWrites,
-} from "@/lib/access";
-import { hasViewerAccess } from "@/lib/viewer-access";
 
-/** Inventory APIs: Cursor private viewer OR firm-PIN session. */
+/**
+ * Temporary: no app-level PIN/session gate.
+ * Private Cursor hosting already restricts who can open the app.
+ * Re-enable firm-PIN checks before switching visibility to Public.
+ */
 export async function requireAccess(
-  request?: Request,
+  _request?: Request,
 ): Promise<NextResponse | null> {
-  const jar = await cookies();
-  const token = jar.get(ACCESS_COOKIE)?.value;
-  if (await hasViewerAccess(request, token)) return null;
-  return NextResponse.json({ error: "Nicht autorisiert." }, { status: 401 });
+  return null;
 }
 
 export async function requireWriteAccess(
-  request: Request,
+  _request: Request,
 ): Promise<NextResponse | null> {
-  const denied = await requireAccess(request);
-  if (denied) return denied;
-
-  const clientKey = clientKeyFromRequest(request);
-  if (await tooManyWrites(clientKey)) {
-    return NextResponse.json(
-      { error: "Zu viele Änderungen. Bitte kurz warten." },
-      { status: 429 },
-    );
-  }
-  await recordAuthAttempt(clientKey, "write");
   return null;
 }
