@@ -16,13 +16,13 @@ export async function POST(request: Request) {
   const name = body.name?.trim();
   if (!boxId || !name) {
     return NextResponse.json(
-      { error: "Podaj pojemnik i nazwę części." },
+      { error: "Bitte Behälter und Teilename angeben." },
       { status: 400 },
     );
   }
   const quantity = Number(body.quantity ?? 0);
   if (Number.isNaN(quantity) || quantity < 0) {
-    return NextResponse.json({ error: "Nieprawidłowa ilość." }, { status: 400 });
+    return NextResponse.json({ error: "Ungültige Menge." }, { status: 400 });
   }
 
   const boxes = await sql<{ id: string }>(`select id from boxes where id = $1`, [
@@ -30,7 +30,7 @@ export async function POST(request: Request) {
   ]);
   if (boxes.length === 0) {
     return NextResponse.json(
-      { error: "Nie znaleziono pojemnika." },
+      { error: "Behälter nicht gefunden." },
       { status: 404 },
     );
   }
@@ -45,7 +45,7 @@ export async function POST(request: Request) {
       name,
       body.sku?.trim() ?? "",
       quantity,
-      body.unit?.trim() || "szt",
+      body.unit?.trim() || "Stk",
       body.notes?.trim() ?? "",
     ],
   );

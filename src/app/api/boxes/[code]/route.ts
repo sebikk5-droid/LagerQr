@@ -16,7 +16,7 @@ export async function GET(_request: Request, { params }: Params) {
   );
   if (!box) {
     return NextResponse.json(
-      { error: "Nie znaleziono pojemnika o tym kodzie." },
+      { error: "Kein Behälter mit diesem Code gefunden." },
       { status: 404 },
     );
   }
@@ -50,7 +50,7 @@ export async function PATCH(request: Request, { params }: Params) {
     [normalized],
   );
   if (!box) {
-    return NextResponse.json({ error: "Nie znaleziono pojemnika." }, { status: 404 });
+    return NextResponse.json({ error: "Behälter nicht gefunden." }, { status: 404 });
   }
   const name = body.name?.trim() ?? box.name;
   const notes = body.notes?.trim() ?? box.notes;
@@ -70,7 +70,7 @@ export async function DELETE(_request: Request, { params }: Params) {
     [normalized],
   );
   if (result.length === 0) {
-    return NextResponse.json({ error: "Nie znaleziono pojemnika." }, { status: 404 });
+    return NextResponse.json({ error: "Behälter nicht gefunden." }, { status: 404 });
   }
   return NextResponse.json({ ok: true });
 }

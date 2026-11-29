@@ -1,36 +1,36 @@
-# MagazynQR
+# LagerQR
 
-Aplikacja do inwentaryzacji firmowej: **regały → pojemniki z kodem QR → części**.
+Firmeninventur: **Regale → Behälter mit QR-Code → Teile**.
 
-Po zeskanowaniu kodu QR na pudle od razu widać zawartość i można zrobić korektę stanu.
+Nach dem Scan eines QR-Codes am Behälter siehst du den Inhalt und kannst den Bestand korrigieren.
 
-## Co robi
+## Funktionen
 
-- Zarządzanie regałami i pojemnikami
-- Automatyczne kody QR (np. `BOX-A-01`) + podgląd / druk etykiety
-- Skaner kamery (telefon) albo ręczne wpisanie kodu
-- Lista części w pojemniku i korekta ilości z historią
+- Regale und Behälter verwalten
+- Automatische QR-Codes (z. B. `BOX-A-01`) + Etikettendruck
+- Kamerascanner (Handy) oder manuelle Codeeingabe
+- Teileliste und Bestandskorrektur mit Historie
 
-## Uruchomienie lokalne
+## Lokal starten
 
 ```bash
 npm install
 npm run dev
 ```
 
-Aplikacja startuje na porcie **3847**: [http://localhost:3847](http://localhost:3847).
+App auf Port **3847**: [http://localhost:3847](http://localhost:3847).
 
-Lokalnie dane trzymane są w pamięci (PGlite) z przykładowym magazynem. Po restarcie serwera wraca seed.
+Lokal: Daten in PGlite mit Beispiellager. Nach Server-Neustart kommt der Seed zurück.
 
-Przy publikacji w Cursor aplikacja dostaje własną bazę Postgres (`cursor-app.json`).
+Bei Publish in Cursor erhält die App eine eigene Postgres-Datenbank (`cursor-app.json`).
 
-## Typowy przepływ
+## Typischer Ablauf
 
-1. Wejdź w **Regały** i dodaj regał.
-2. Na regale dodaj pojemnik — dostanie kod QR.
-3. Otwórz pojemnik → **Pokaż QR** → wydrukuj etykietę i naklej na pudło.
-4. Dodaj części i stany.
-5. Na hali: **Skanuj QR** → korekta.
+1. **Regale** öffnen und Regal anlegen.
+2. Behälter hinzufügen — QR-Code wird vergeben.
+3. Behälter öffnen → **QR anzeigen** → Etikett drucken und aufkleben.
+4. Teile und Bestände erfassen.
+5. In der Halle: **QR scannen** → Korrektur.
 
 ## Stack
 

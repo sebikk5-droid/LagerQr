@@ -77,7 +77,7 @@ export function QrScanner() {
       setRunning(true);
     } catch {
       setError(
-        "Nie udało się uruchomić kamery. Sprawdź uprawnienia lub wpisz kod ręcznie.",
+        "Kamera konnte nicht gestartet werden. Prüfe die Berechtigungen oder gib den Code manuell ein.",
       );
       setMode("manual");
       setRunning(false);
@@ -122,7 +122,7 @@ export function QrScanner() {
           }}
         >
           <Keyboard data-icon="inline-start" />
-          Wpisz kod
+          Code eingeben
         </Button>
       </div>
 
@@ -134,7 +134,7 @@ export function QrScanner() {
           />
           {!running ? (
             <Button type="button" className="w-full" onClick={() => void startCamera()}>
-              Uruchom skaner
+              Scanner starten
             </Button>
           ) : (
             <Button
@@ -143,28 +143,28 @@ export function QrScanner() {
               className="w-full"
               onClick={() => void stopCamera()}
             >
-              Zatrzymaj kamerę
+              Kamera stoppen
             </Button>
           )}
           <p className="text-sm text-muted-foreground">
-            Skieruj aparat na kod QR naklejony na pojemniku.
+            Richte die Kamera auf den QR-Code am Behälter.
           </p>
         </div>
       ) : (
         <form onSubmit={goManual} className="space-y-3">
           <div className="space-y-1.5">
-            <Label htmlFor="manual-code">Kod pojemnika</Label>
+            <Label htmlFor="manual-code">Behältercode</Label>
             <Input
               id="manual-code"
               value={manual}
               onChange={(e) => setManual(e.target.value)}
-              placeholder="np. BOX-A-01"
+              placeholder="z. B. BOX-A-01"
               autoCapitalize="characters"
               className="font-mono uppercase"
             />
           </div>
           <Button type="submit" className="w-full" disabled={!manual.trim()}>
-            Otwórz pojemnik
+            Behälter öffnen
           </Button>
         </form>
       )}

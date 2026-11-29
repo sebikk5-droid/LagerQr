@@ -32,10 +32,10 @@ export default function ShelvesPage() {
     setError(null);
     try {
       const res = await fetch("/api/shelves");
-      if (!res.ok) throw new Error("Nie udało się wczytać regałów.");
+      if (!res.ok) throw new Error("Regale konnten nicht geladen werden.");
       setShelves((await res.json()) as Shelf[]);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Błąd ładowania");
+      setError(err instanceof Error ? err.message : "Ladefehler");
     } finally {
       setLoading(false);
     }
@@ -56,15 +56,17 @@ export default function ShelvesPage() {
         body: JSON.stringify({ name, location }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Nie udało się dodać.");
+      if (!res.ok) throw new Error(data.error || "Hinzufügen fehlgeschlagen.");
       setShelves((prev) =>
-        [...prev, data as Shelf].sort((a, b) => a.name.localeCompare(b.name, "pl")),
+        [...prev, data as Shelf].sort((a, b) =>
+          a.name.localeCompare(b.name, "de"),
+        ),
       );
       setOpen(false);
       setName("");
       setLocation("");
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : "Błąd zapisu");
+      setFormError(err instanceof Error ? err.message : "Speicherfehler");
     } finally {
       setSaving(false);
     }
@@ -75,15 +77,15 @@ export default function ShelvesPage() {
       <div className="flex items-start justify-between gap-3">
         <div>
           <h1 className="font-heading text-2xl font-semibold tracking-tight">
-            Regały
+            Regale
           </h1>
           <p className="text-sm text-muted-foreground">
-            Organizuj magazyn: regał → pojemniki z QR → części.
+            Lager organisieren: Regal → Behälter mit QR → Teile.
           </p>
         </div>
         <Button type="button" onClick={() => setOpen(true)}>
           <Plus data-icon="inline-start" />
-          Nowy regał
+          Neues Regal
         </Button>
       </div>
 
@@ -101,9 +103,9 @@ export default function ShelvesPage() {
         </div>
       ) : shelves.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border bg-card/50 px-4 py-10 text-center">
-          <p className="font-medium">Brak regałów</p>
+          <p className="font-medium">Keine Regale</p>
           <p className="mt-1 text-sm text-muted-foreground">
-            Dodaj pierwszy regał, żeby zacząć inwentaryzację.
+            Lege das erste Regal an, um mit der Inventur zu starten.
           </p>
         </div>
       ) : (
@@ -117,12 +119,12 @@ export default function ShelvesPage() {
                 <div>
                   <p className="font-medium">{shelf.name}</p>
                   <p className="text-sm text-muted-foreground">
-                    {shelf.location || "Bez lokalizacji"}
+                    {shelf.location || "Ohne Standort"}
                   </p>
                 </div>
                 <span className="inline-flex items-center gap-1 rounded-lg bg-muted px-2 py-1 text-xs font-medium text-muted-foreground">
                   <Package className="size-3.5" />
-                  {shelf.box_count ?? 0} poj.
+                  {shelf.box_count ?? 0} Beh.
                 </span>
               </Link>
             </li>
@@ -134,29 +136,29 @@ export default function ShelvesPage() {
         <DialogContent>
           <form onSubmit={(e) => void createShelf(e)}>
             <DialogHeader>
-              <DialogTitle>Nowy regał</DialogTitle>
+              <DialogTitle>Neues Regal</DialogTitle>
               <DialogDescription>
-                Nazwa i lokalizacja w magazynie / warsztacie.
+                Name und Standort im Lager / in der Werkstatt.
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-3 py-3">
               <div className="space-y-1.5">
-                <Label htmlFor="shelf-name">Nazwa</Label>
+                <Label htmlFor="shelf-name">Name</Label>
                 <Input
                   id="shelf-name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="np. Regał D"
+                  placeholder="z. B. Regal D"
                   required
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="shelf-loc">Lokalizacja</Label>
+                <Label htmlFor="shelf-loc">Standort</Label>
                 <Input
                   id="shelf-loc"
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
-                  placeholder="np. Magazyn — ściana tył"
+                  placeholder="z. B. Lager — Rückwand"
                 />
               </div>
               {formError ? (
@@ -169,10 +171,10 @@ export default function ShelvesPage() {
                 className={cn(buttonVariants({ variant: "outline" }))}
                 onClick={() => setOpen(false)}
               >
-                Anuluj
+                Abbrechen
               </button>
               <Button type="submit" disabled={saving || !name.trim()}>
-                {saving ? "Zapisywanie…" : "Dodaj"}
+                {saving ? "Speichern…" : "Hinzufügen"}
               </Button>
             </DialogFooter>
           </form>

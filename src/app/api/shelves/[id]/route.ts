@@ -13,7 +13,7 @@ export async function GET(_request: Request, { params }: Params) {
     [id],
   );
   if (!shelf) {
-    return NextResponse.json({ error: "Nie znaleziono regału." }, { status: 404 });
+    return NextResponse.json({ error: "Regal nicht gefunden." }, { status: 404 });
   }
   const boxes = await sql<Box>(
     `select b.*,
@@ -33,7 +33,7 @@ export async function DELETE(_request: Request, { params }: Params) {
     [id],
   );
   if (result.length === 0) {
-    return NextResponse.json({ error: "Nie znaleziono regału." }, { status: 404 });
+    return NextResponse.json({ error: "Regal nicht gefunden." }, { status: 404 });
   }
   return NextResponse.json({ ok: true });
 }

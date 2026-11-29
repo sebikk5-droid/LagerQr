@@ -14,7 +14,7 @@ export async function POST(request: Request) {
   const name = body.name?.trim();
   if (!shelfId || !name) {
     return NextResponse.json(
-      { error: "Podaj regał i nazwę pojemnika." },
+      { error: "Bitte Regal und Behälternamen angeben." },
       { status: 400 },
     );
   }
@@ -23,7 +23,7 @@ export async function POST(request: Request) {
     shelfId,
   ]);
   if (!shelf) {
-    return NextResponse.json({ error: "Nie znaleziono regału." }, { status: 404 });
+    return NextResponse.json({ error: "Regal nicht gefunden." }, { status: 404 });
   }
 
   const existing = await sql<{ code: string }>(`select code from boxes`);
@@ -37,7 +37,7 @@ export async function POST(request: Request) {
   );
   if (clash.length > 0) {
     return NextResponse.json(
-      { error: `Kod ${code} już istnieje.` },
+      { error: `Code ${code} existiert bereits.` },
       { status: 409 },
     );
   }

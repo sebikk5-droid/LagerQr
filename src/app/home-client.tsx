@@ -17,12 +17,12 @@ export default function HomePage() {
     async function load() {
       try {
         const res = await fetch("/api/shelves");
-        if (!res.ok) throw new Error("Nie udało się wczytać regałów.");
+        if (!res.ok) throw new Error("Regale konnten nicht geladen werden.");
         const data = (await res.json()) as Shelf[];
         if (!cancelled) setShelves(data);
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : "Błąd ładowania");
+          setError(err instanceof Error ? err.message : "Ladefehler");
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -49,14 +49,14 @@ export default function HomePage() {
         <div className="relative space-y-4">
           <p className="inline-flex items-center gap-1.5 text-sm text-amber-200/90">
             <Sparkles className="size-3.5" />
-            Inwentaryzacja firmowa
+            Firmeneigene Inventur
           </p>
           <h1 className="max-w-xl font-heading text-3xl font-semibold tracking-tight sm:text-4xl">
-            Zeskanuj pudło — od razu wiesz, co w nim jest
+            Behälter scannen — sofort sehen, was drin ist
           </h1>
           <p className="max-w-lg text-sm leading-relaxed text-slate-200/90 sm:text-base">
-            Każdy pojemnik ma kod QR. Po skanowaniu widzisz części i możesz
-            od razu zrobić korektę stanu.
+            Jeder Behälter hat einen QR-Code. Nach dem Scan siehst du die Teile
+            und kannst den Bestand sofort korrigieren.
           </p>
           <div className="flex flex-wrap gap-2 pt-1">
             <Link
@@ -67,7 +67,7 @@ export default function HomePage() {
               )}
             >
               <ScanLine data-icon="inline-start" />
-              Skanuj QR
+              QR scannen
             </Link>
             <Link
               href="/regaly"
@@ -77,18 +77,18 @@ export default function HomePage() {
               )}
             >
               <Boxes data-icon="inline-start" />
-              Przeglądaj regały
+              Regale ansehen
             </Link>
           </div>
         </div>
       </section>
 
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <Stat label="Regały" value={loading ? "…" : String(shelves.length)} />
-        <Stat label="Pojemniki" value={loading ? "…" : String(boxTotal)} />
+        <Stat label="Regale" value={loading ? "…" : String(shelves.length)} />
+        <Stat label="Behälter" value={loading ? "…" : String(boxTotal)} />
         <Stat
-          label="Szybka akcja"
-          value="Skan"
+          label="Schnellaktion"
+          value="Scan"
           className="col-span-2 sm:col-span-1"
           href="/skan"
         />
@@ -97,16 +97,16 @@ export default function HomePage() {
       <section className="space-y-3">
         <div className="flex items-end justify-between gap-3">
           <div>
-            <h2 className="text-lg font-semibold tracking-tight">Regały</h2>
+            <h2 className="text-lg font-semibold tracking-tight">Regale</h2>
             <p className="text-sm text-muted-foreground">
-              Wybierz regał, żeby zobaczyć pojemniki i ich kody QR.
+              Wähle ein Regal, um Behälter und QR-Codes zu sehen.
             </p>
           </div>
           <Link
             href="/regaly"
             className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
           >
-            Wszystkie
+            Alle
             <ArrowRight data-icon="inline-end" />
           </Link>
         </div>
@@ -139,7 +139,7 @@ export default function HomePage() {
                   <div>
                     <p className="font-medium">{shelf.name}</p>
                     <p className="text-sm text-muted-foreground">
-                      {shelf.location || "Bez lokalizacji"}
+                      {shelf.location || "Ohne Standort"}
                     </p>
                   </div>
                   <span className="inline-flex items-center gap-1 rounded-lg bg-muted px-2 py-1 text-xs font-medium text-muted-foreground">
@@ -185,12 +185,12 @@ function Stat({
 function EmptyShelves() {
   return (
     <div className="rounded-2xl border border-dashed border-border bg-card/50 px-4 py-8 text-center">
-      <p className="font-medium">Brak regałów</p>
+      <p className="font-medium">Keine Regale</p>
       <p className="mt-1 text-sm text-muted-foreground">
-        Dodaj pierwszy regał, potem pojemniki z kodami QR.
+        Lege zuerst ein Regal an, danach Behälter mit QR-Codes.
       </p>
       <Link href="/regaly" className={cn(buttonVariants(), "mt-4 inline-flex")}>
-        Dodaj regał
+        Regal hinzufügen
       </Link>
     </div>
   );

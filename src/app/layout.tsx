@@ -16,15 +16,15 @@ const plexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "MagazynQR — inwentaryzacja pojemników",
+  title: "LagerQR — Behälter-Inventur",
   description:
-    "Skanuj kody QR na pojemnikach, sprawdzaj zawartość i rób korektę stanów.",
+    "QR-Codes an Behältern scannen, Inhalt prüfen und Bestände korrigieren.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
-      lang="pl"
+      lang="de"
       className={`${dmSans.variable} ${plexMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-[radial-gradient(ellipse_at_top,_#eef3f8_0%,_#f7f5f0_45%,_#f3eee6_100%)] text-foreground">

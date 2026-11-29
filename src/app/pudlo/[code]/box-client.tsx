@@ -40,7 +40,7 @@ export default function BoxPage() {
   const [partName, setPartName] = useState("");
   const [sku, setSku] = useState("");
   const [quantity, setQuantity] = useState("0");
-  const [unit, setUnit] = useState("szt");
+  const [unit, setUnit] = useState("Stk");
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -51,10 +51,10 @@ export default function BoxPage() {
     try {
       const res = await fetch(`/api/boxes/${encodeURIComponent(code)}`);
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Nie znaleziono pojemnika.");
+      if (!res.ok) throw new Error(data.error || "Behälter nicht gefunden.");
       setBox(data as BoxDetail);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Błąd ładowania");
+      setError(err instanceof Error ? err.message : "Ladefehler");
       setBox(null);
     } finally {
       setLoading(false);
@@ -84,13 +84,13 @@ export default function BoxPage() {
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Nie udało się dodać.");
+      if (!res.ok) throw new Error(data.error || "Hinzufügen fehlgeschlagen.");
       setBox((prev) =>
         prev
           ? {
               ...prev,
               parts: [...prev.parts, data as Part].sort((a, b) =>
-                a.name.localeCompare(b.name, "pl"),
+                a.name.localeCompare(b.name, "de"),
               ),
             }
           : prev,
@@ -99,10 +99,10 @@ export default function BoxPage() {
       setPartName("");
       setSku("");
       setQuantity("0");
-      setUnit("szt");
+      setUnit("Stk");
       setNotes("");
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : "Błąd zapisu");
+      setFormError(err instanceof Error ? err.message : "Speicherfehler");
     } finally {
       setSaving(false);
     }
@@ -122,7 +122,7 @@ export default function BoxPage() {
               prev.parts.find((p) => p.id === updated.id)?.quantity ?? 0,
             ),
             new_quantity: Number(updated.quantity),
-            note: "Korekta stanu",
+            note: "Bestandskorrektur",
             created_at: new Date().toISOString(),
             part_name: updated.name,
           },
@@ -151,21 +151,21 @@ export default function BoxPage() {
           className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="size-3.5" />
-          Wróć do skanera
+          Zurück zum Scanner
         </Link>
         <div className="rounded-2xl border border-destructive/30 bg-destructive/10 px-4 py-6">
           <p className="font-medium text-destructive">
-            {error || "Nie znaleziono pojemnika"}
+            {error || "Behälter nicht gefunden"}
           </p>
           <p className="mt-1 text-sm text-muted-foreground">
-            Sprawdź kod <span className="font-mono">{code}</span> albo zeskanuj
-            ponownie.
+            Prüfe den Code <span className="font-mono">{code}</span> oder scanne
+            erneut.
           </p>
           <Link
             href="/skan"
             className={cn(buttonVariants(), "mt-4 inline-flex")}
           >
-            Skanuj ponownie
+            Erneut scannen
           </Link>
         </div>
       </div>
@@ -180,7 +180,7 @@ export default function BoxPage() {
           className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="size-3.5" />
-          {box.shelf_name || "Regał"}
+          {box.shelf_name || "Regal"}
         </Link>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -201,11 +201,11 @@ export default function BoxPage() {
               onClick={() => setShowQr((v) => !v)}
             >
               <QrCode data-icon="inline-start" />
-              {showQr ? "Ukryj QR" : "Pokaż QR"}
+              {showQr ? "QR ausblenden" : "QR anzeigen"}
             </Button>
             <Button type="button" onClick={() => setAddOpen(true)}>
               <Plus data-icon="inline-start" />
-              Część
+              Teil
             </Button>
           </div>
         </div>
@@ -218,14 +218,14 @@ export default function BoxPage() {
       <section className="space-y-3">
         <div className="flex items-center gap-2">
           <ClipboardList className="size-4 text-muted-foreground" />
-          <h2 className="font-semibold tracking-tight">Zawartość</h2>
+          <h2 className="font-semibold tracking-tight">Inhalt</h2>
         </div>
 
         {box.parts.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-border bg-card/50 px-4 py-8 text-center">
-            <p className="font-medium">Pojemnik jest pusty</p>
+            <p className="font-medium">Behälter ist leer</p>
             <p className="mt-1 text-sm text-muted-foreground">
-              Dodaj pierwszą część, żeby prowadzić stan.
+              Füge das erste Teil hinzu, um den Bestand zu führen.
             </p>
           </div>
         ) : (
@@ -249,7 +249,7 @@ export default function BoxPage() {
                   onClick={() => setAdjustPart(part)}
                 >
                   <SlidersHorizontal data-icon="inline-start" />
-                  Korekta
+                  Korrektur
                 </Button>
               </li>
             ))}
@@ -259,7 +259,7 @@ export default function BoxPage() {
 
       {box.recent_adjustments.length > 0 ? (
         <section className="space-y-3">
-          <h2 className="font-semibold tracking-tight">Ostatnie korekty</h2>
+          <h2 className="font-semibold tracking-tight">Letzte Korrekturen</h2>
           <ul className="space-y-2">
             {box.recent_adjustments.map((adj) => (
               <li
@@ -293,44 +293,44 @@ export default function BoxPage() {
         <DialogContent>
           <form onSubmit={(e) => void addPart(e)}>
             <DialogHeader>
-              <DialogTitle>Dodaj część</DialogTitle>
+              <DialogTitle>Teil hinzufügen</DialogTitle>
               <DialogDescription>
-                Nowa pozycja w pojemniku {box.code}.
+                Neue Position im Behälter {box.code}.
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-3 py-3">
               <div className="space-y-1.5">
-                <Label htmlFor="part-name">Nazwa</Label>
+                <Label htmlFor="part-name">Name</Label>
                 <Input
                   id="part-name"
                   value={partName}
                   onChange={(e) => setPartName(e.target.value)}
-                  placeholder="np. Śruba M5x16"
+                  placeholder="z. B. Schraube M5x16"
                   required
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <Label htmlFor="part-sku">SKU / indeks</Label>
+                  <Label htmlFor="part-sku">SKU / Index</Label>
                   <Input
                     id="part-sku"
                     value={sku}
                     onChange={(e) => setSku(e.target.value)}
-                    placeholder="opcjonalnie"
+                    placeholder="optional"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="part-unit">Jednostka</Label>
+                  <Label htmlFor="part-unit">Einheit</Label>
                   <Input
                     id="part-unit"
                     value={unit}
                     onChange={(e) => setUnit(e.target.value)}
-                    placeholder="szt"
+                    placeholder="Stk"
                   />
                 </div>
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="part-qty">Ilość początkowa</Label>
+                <Label htmlFor="part-qty">Anfangsmenge</Label>
                 <Input
                   id="part-qty"
                   type="number"
@@ -341,7 +341,7 @@ export default function BoxPage() {
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="part-notes">Notatka</Label>
+                <Label htmlFor="part-notes">Notiz</Label>
                 <Textarea
                   id="part-notes"
                   value={notes}
@@ -359,10 +359,10 @@ export default function BoxPage() {
                 className={cn(buttonVariants({ variant: "outline" }))}
                 onClick={() => setAddOpen(false)}
               >
-                Anuluj
+                Abbrechen
               </button>
               <Button type="submit" disabled={saving || !partName.trim()}>
-                {saving ? "Zapisywanie…" : "Dodaj"}
+                {saving ? "Speichern…" : "Hinzufügen"}
               </Button>
             </DialogFooter>
           </form>
@@ -374,7 +374,7 @@ export default function BoxPage() {
 
 function formatDate(value: string) {
   try {
-    return new Intl.DateTimeFormat("pl-PL", {
+    return new Intl.DateTimeFormat("de-DE", {
       dateStyle: "short",
       timeStyle: "short",
     }).format(new Date(value));

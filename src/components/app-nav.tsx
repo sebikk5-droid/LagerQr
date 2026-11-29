@@ -7,8 +7,8 @@ import { cn } from "cn";
 
 const links = [
   { href: "/", label: "Start", icon: Home },
-  { href: "/regaly", label: "Regały", icon: Boxes },
-  { href: "/skan", label: "Skanuj", icon: ScanLine },
+  { href: "/regaly", label: "Regale", icon: Boxes },
+  { href: "/skan", label: "Scannen", icon: ScanLine },
 ];
 
 export function AppNav() {
@@ -22,7 +22,7 @@ export function AppNav() {
             <QrCode className="size-4" />
           </span>
           <span>
-            Magazyn<span className="text-amber-700">QR</span>
+            Lager<span className="text-amber-700">QR</span>
           </span>
         </Link>
         <nav className="flex items-center gap-1">

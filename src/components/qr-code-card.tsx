@@ -45,7 +45,7 @@ export function QrCodeCard({
           onClick={() => window.print()}
         >
           <Printer data-icon="inline-start" />
-          Drukuj etykietę
+          Etikett drucken
         </Button>
       ) : null}
     </div>

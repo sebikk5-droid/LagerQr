@@ -39,11 +39,11 @@ export default function ShelfDetailPage() {
     try {
       const res = await fetch(`/api/shelves/${id}`);
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Nie znaleziono regału.");
+      if (!res.ok) throw new Error(data.error || "Regal nicht gefunden.");
       setShelf(data.shelf as Shelf);
       setBoxes(data.boxes as Box[]);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Błąd ładowania");
+      setError(err instanceof Error ? err.message : "Ladefehler");
     } finally {
       setLoading(false);
     }
@@ -64,7 +64,7 @@ export default function ShelfDetailPage() {
         body: JSON.stringify({ shelf_id: id, name, notes }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Nie udało się dodać.");
+      if (!res.ok) throw new Error(data.error || "Hinzufügen fehlgeschlagen.");
       setBoxes((prev) =>
         [...prev, data as Box].sort((a, b) => a.code.localeCompare(b.code)),
       );
@@ -72,7 +72,7 @@ export default function ShelfDetailPage() {
       setName("");
       setNotes("");
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : "Błąd zapisu");
+      setFormError(err instanceof Error ? err.message : "Speicherfehler");
     } finally {
       setSaving(false);
     }
@@ -86,20 +86,20 @@ export default function ShelfDetailPage() {
           className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="size-3.5" />
-          Regały
+          Regale
         </Link>
         <div className="flex items-start justify-between gap-3">
           <div>
             <h1 className="font-heading text-2xl font-semibold tracking-tight">
-              {loading ? "Ładowanie…" : shelf?.name || "Regał"}
+              {loading ? "Laden…" : shelf?.name || "Regal"}
             </h1>
             <p className="text-sm text-muted-foreground">
-              {shelf?.location || "Bez lokalizacji"}
+              {shelf?.location || "Ohne Standort"}
             </p>
           </div>
           <Button type="button" onClick={() => setOpen(true)} disabled={!shelf}>
             <Plus data-icon="inline-start" />
-            Pojemnik
+            Behälter
           </Button>
         </div>
       </div>
@@ -118,9 +118,10 @@ export default function ShelfDetailPage() {
         </div>
       ) : boxes.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border bg-card/50 px-4 py-10 text-center">
-          <p className="font-medium">Brak pojemników na tym regale</p>
+          <p className="font-medium">Keine Behälter in diesem Regal</p>
           <p className="mt-1 text-sm text-muted-foreground">
-            Dodaj pudło — automatycznie dostanie kod QR (np. BOX-A-01).
+            Behälter hinzufügen — er bekommt automatisch einen QR-Code (z. B.
+            BOX-A-01).
           </p>
         </div>
       ) : (
@@ -142,7 +143,7 @@ export default function ShelfDetailPage() {
                 </div>
                 <span className="inline-flex items-center gap-1 rounded-lg bg-muted px-2 py-1 text-xs font-medium text-muted-foreground">
                   <QrCode className="size-3.5" />
-                  {box.part_count ?? 0} części
+                  {box.part_count ?? 0} Teile
                 </span>
               </Link>
             </li>
@@ -154,29 +155,29 @@ export default function ShelfDetailPage() {
         <DialogContent>
           <form onSubmit={(e) => void createBox(e)}>
             <DialogHeader>
-              <DialogTitle>Nowy pojemnik</DialogTitle>
+              <DialogTitle>Neuer Behälter</DialogTitle>
               <DialogDescription>
-                Kod QR zostanie nadany automatycznie.
+                Der QR-Code wird automatisch vergeben.
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-3 py-3">
               <div className="space-y-1.5">
-                <Label htmlFor="box-name">Nazwa / etykieta</Label>
+                <Label htmlFor="box-name">Name / Etikett</Label>
                 <Input
                   id="box-name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="np. Pojemnik D-01"
+                  placeholder="z. B. Behälter D-01"
                   required
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="box-notes">Notatka</Label>
+                <Label htmlFor="box-notes">Notiz</Label>
                 <Textarea
                   id="box-notes"
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  placeholder="np. Śruby specjalne"
+                  placeholder="z. B. Sonderschrauben"
                   rows={2}
                 />
               </div>
@@ -190,10 +191,10 @@ export default function ShelfDetailPage() {
                 className={cn(buttonVariants({ variant: "outline" }))}
                 onClick={() => setOpen(false)}
               >
-                Anuluj
+                Abbrechen
               </button>
               <Button type="submit" disabled={saving || !name.trim()}>
-                {saving ? "Zapisywanie…" : "Dodaj"}
+                {saving ? "Speichern…" : "Hinzufügen"}
               </Button>
             </DialogFooter>
           </form>

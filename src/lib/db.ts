@@ -46,29 +46,29 @@ async function seedIfEmpty(db: PGlite) {
 
   await db.exec(`
     insert into shelves (id, name, location) values
-      ('shelf-a', 'Regał A', 'Magazyn główny — ściana lewa'),
-      ('shelf-b', 'Regał B', 'Magazyn główny — ściana prawa'),
-      ('shelf-c', 'Regał C', 'Warsztat — przy stanowisku montażu');
+      ('shelf-a', 'Regal A', 'Hauptlager — linke Wand'),
+      ('shelf-b', 'Regal B', 'Hauptlager — rechte Wand'),
+      ('shelf-c', 'Regal C', 'Werkstatt — am Montageplatz');
 
     insert into boxes (id, shelf_id, code, name, notes) values
-      ('box-a1', 'shelf-a', 'BOX-A-01', 'Pojemnik A-01', 'Śruby metryczne'),
-      ('box-a2', 'shelf-a', 'BOX-A-02', 'Pojemnik A-02', 'Podkładki i nakrętki'),
-      ('box-a3', 'shelf-a', 'BOX-A-03', 'Pojemnik A-03', 'Kołki i nity'),
-      ('box-b1', 'shelf-b', 'BOX-B-01', 'Pojemnik B-01', 'Łożyska'),
-      ('box-b2', 'shelf-b', 'BOX-B-02', 'Pojemnik B-02', 'Uszczelki'),
-      ('box-c1', 'shelf-c', 'BOX-C-01', 'Pojemnik C-01', 'Elektronika — złącza');
+      ('box-a1', 'shelf-a', 'BOX-A-01', 'Behälter A-01', 'Metrische Schrauben'),
+      ('box-a2', 'shelf-a', 'BOX-A-02', 'Behälter A-02', 'Unterlegscheiben und Muttern'),
+      ('box-a3', 'shelf-a', 'BOX-A-03', 'Behälter A-03', 'Dübel und Nieten'),
+      ('box-b1', 'shelf-b', 'BOX-B-01', 'Behälter B-01', 'Lager'),
+      ('box-b2', 'shelf-b', 'BOX-B-02', 'Behälter B-02', 'Dichtungen'),
+      ('box-c1', 'shelf-c', 'BOX-C-01', 'Behälter C-01', 'Elektronik — Stecker');
 
     insert into parts (id, box_id, name, sku, quantity, unit, notes) values
-      ('p1', 'box-a1', 'Śruba M6x20', 'SR-M6-20', 480, 'szt', 'Ocynkowana'),
-      ('p2', 'box-a1', 'Śruba M8x30', 'SR-M8-30', 210, 'szt', ''),
-      ('p3', 'box-a1', 'Śruba M10x40', 'SR-M10-40', 95, 'szt', ''),
-      ('p4', 'box-a2', 'Nakrętka M6', 'NK-M6', 600, 'szt', ''),
-      ('p5', 'box-a2', 'Podkładka M8', 'PD-M8', 350, 'szt', ''),
-      ('p6', 'box-a3', 'Nit aluminiowy 4mm', 'NT-AL-4', 120, 'szt', ''),
-      ('p7', 'box-b1', 'Łożysko 6204-2RS', 'LZ-6204', 24, 'szt', ''),
-      ('p8', 'box-b1', 'Łożysko 6001-ZZ', 'LZ-6001', 18, 'szt', ''),
-      ('p9', 'box-b2', 'Uszczelka O-ring 20x2', 'US-OR-20', 80, 'szt', 'NBR'),
-      ('p10', 'box-c1', 'Złącze XT60', 'ZL-XT60', 42, 'szt', ''),
-      ('p11', 'box-c1', 'Złącze Dupont 2.54', 'ZL-DP-254', 200, 'szt', 'Żeńskie');
+      ('p1', 'box-a1', 'Schraube M6x20', 'SR-M6-20', 480, 'Stk', 'Verzinkt'),
+      ('p2', 'box-a1', 'Schraube M8x30', 'SR-M8-30', 210, 'Stk', ''),
+      ('p3', 'box-a1', 'Schraube M10x40', 'SR-M10-40', 95, 'Stk', ''),
+      ('p4', 'box-a2', 'Mutter M6', 'NK-M6', 600, 'Stk', ''),
+      ('p5', 'box-a2', 'Unterlegscheibe M8', 'PD-M8', 350, 'Stk', ''),
+      ('p6', 'box-a3', 'Aluniet 4mm', 'NT-AL-4', 120, 'Stk', ''),
+      ('p7', 'box-b1', 'Kugellager 6204-2RS', 'LZ-6204', 24, 'Stk', ''),
+      ('p8', 'box-b1', 'Kugellager 6001-ZZ', 'LZ-6001', 18, 'Stk', ''),
+      ('p9', 'box-b2', 'O-Ring 20x2', 'US-OR-20', 80, 'Stk', 'NBR'),
+      ('p10', 'box-c1', 'Stecker XT60', 'ZL-XT60', 42, 'Stk', ''),
+      ('p11', 'box-c1', 'Dupont-Stecker 2.54', 'ZL-DP-254', 200, 'Stk', 'Buchse');
   `);
 }

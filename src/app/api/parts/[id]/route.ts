@@ -18,7 +18,7 @@ export async function PATCH(request: Request, { params }: Params) {
 
   const [part] = await sql<Part>(`select * from parts where id = $1`, [id]);
   if (!part) {
-    return NextResponse.json({ error: "Nie znaleziono części." }, { status: 404 });
+    return NextResponse.json({ error: "Teil nicht gefunden." }, { status: 404 });
   }
 
   const name = body.name?.trim() ?? part.name;
@@ -31,7 +31,7 @@ export async function PATCH(request: Request, { params }: Params) {
     const next = Number(body.quantity);
     if (Number.isNaN(next) || next < 0) {
       return NextResponse.json(
-        { error: "Nieprawidłowa ilość." },
+        { error: "Ungültige Menge." },
         { status: 400 },
       );
     }
@@ -44,7 +44,7 @@ export async function PATCH(request: Request, { params }: Params) {
           id,
           quantity,
           next,
-          body.adjustment_note?.trim() ?? "Korekta stanu",
+          body.adjustment_note?.trim() ?? "Bestandskorrektur",
         ],
       );
       quantity = next;
@@ -69,7 +69,7 @@ export async function DELETE(_request: Request, { params }: Params) {
     [id],
   );
   if (result.length === 0) {
-    return NextResponse.json({ error: "Nie znaleziono części." }, { status: 404 });
+    return NextResponse.json({ error: "Teil nicht gefunden." }, { status: 404 });
   }
   return NextResponse.json({ ok: true });
 }

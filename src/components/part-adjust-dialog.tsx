@@ -25,14 +25,14 @@ type Props = {
 
 export function PartAdjustDialog({ part, open, onOpenChange, onSaved }: Props) {
   const [quantity, setQuantity] = useState(0);
-  const [note, setNote] = useState("Korekta stanu");
+  const [note, setNote] = useState("Bestandskorrektur");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   function syncOpen(next: boolean) {
     if (next && part) {
       setQuantity(Number(part.quantity));
-      setNote("Korekta stanu");
+      setNote("Bestandskorrektur");
       setError(null);
     }
     onOpenChange(next);
@@ -48,15 +48,15 @@ export function PartAdjustDialog({ part, open, onOpenChange, onSaved }: Props) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           quantity,
-          adjustment_note: note.trim() || "Korekta stanu",
+          adjustment_note: note.trim() || "Bestandskorrektur",
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Nie udało się zapisać.");
+      if (!res.ok) throw new Error(data.error || "Speichern fehlgeschlagen.");
       onSaved(data as Part);
       onOpenChange(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Błąd zapisu");
+      setError(err instanceof Error ? err.message : "Speicherfehler");
     } finally {
       setSaving(false);
     }
@@ -66,32 +66,32 @@ export function PartAdjustDialog({ part, open, onOpenChange, onSaved }: Props) {
     <Dialog open={open} onOpenChange={syncOpen}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Korekta stanu</DialogTitle>
+          <DialogTitle>Bestandskorrektur</DialogTitle>
           <DialogDescription>
             {part
               ? `${part.name}${part.sku ? ` · ${part.sku}` : ""}`
-              : "Wybierz część"}
+              : "Teil auswählen"}
           </DialogDescription>
         </DialogHeader>
 
         {part ? (
           <div className="space-y-4">
             <div className="rounded-xl bg-muted/60 px-3 py-2 text-sm">
-              Stan w systemie:{" "}
+              Bestand im System:{" "}
               <strong>
                 {Number(part.quantity)} {part.unit}
               </strong>
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="qty">Nowa ilość</Label>
+              <Label htmlFor="qty">Neue Menge</Label>
               <div className="flex items-center gap-2">
                 <Button
                   type="button"
                   variant="outline"
                   size="icon"
                   onClick={() => setQuantity((q) => Math.max(0, q - 1))}
-                  aria-label="Zmniejsz"
+                  aria-label="Verringern"
                 >
                   <Minus />
                 </Button>
@@ -109,7 +109,7 @@ export function PartAdjustDialog({ part, open, onOpenChange, onSaved }: Props) {
                   variant="outline"
                   size="icon"
                   onClick={() => setQuantity((q) => q + 1)}
-                  aria-label="Zwiększ"
+                  aria-label="Erhöhen"
                 >
                   <Plus />
                 </Button>
@@ -117,13 +117,13 @@ export function PartAdjustDialog({ part, open, onOpenChange, onSaved }: Props) {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="note">Notatka korekty</Label>
+              <Label htmlFor="note">Korrekturnotiz</Label>
               <Textarea
                 id="note"
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 rows={2}
-                placeholder="np. Inwentaryzacja 2026-03"
+                placeholder="z. B. Inventur 2026-03"
               />
             </div>
 
@@ -139,10 +139,10 @@ export function PartAdjustDialog({ part, open, onOpenChange, onSaved }: Props) {
             variant="outline"
             onClick={() => onOpenChange(false)}
           >
-            Anuluj
+            Abbrechen
           </Button>
           <Button type="button" disabled={saving || !part} onClick={() => void save()}>
-            {saving ? "Zapisywanie…" : "Zapisz korektę"}
+            {saving ? "Speichern…" : "Korrektur speichern"}
           </Button>
         </DialogFooter>
       </DialogContent>

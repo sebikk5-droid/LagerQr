@@ -5,7 +5,7 @@ export function newId(prefix: string): string {
 export function makeBoxCode(shelfName: string, existingCodes: string[]): string {
   const letter =
     shelfName
-      .replace(/^rega[łl]\s*/i, "")
+      .replace(/^rega[łl]\s*/i, "").replace(/^regal\s*/i, "")
       .trim()
       .charAt(0)
       .toUpperCase() || "X";
