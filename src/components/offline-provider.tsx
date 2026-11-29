@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useState } from "react";
 import { syncNow } from "@/lib/inventory";
+import { precacheAppShell } from "@/lib/pwa-cache";
 import { CloudOff, RefreshCw, Wifi } from "lucide-react";
 
 type OfflineContextValue = {
@@ -41,6 +42,8 @@ export function OfflineProvider({ children }: { children: React.ReactNode }) {
             ? `Synchronisiert (${result.flushed} ausstehend gesendet)`
             : "Synchronisiert",
         );
+        // Warm offline shell while we still have network + session.
+        void precacheAppShell();
       } else {
         setLastMessage("Sync nicht möglich — lokale Daten bleiben");
       }
