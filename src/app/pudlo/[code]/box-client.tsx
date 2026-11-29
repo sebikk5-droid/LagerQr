@@ -69,9 +69,9 @@ export default function BoxPage() {
     void load();
   }, [load]);
 
-  async function addPart(e: React.FormEvent) {
-    e.preventDefault();
-    if (!box) return;
+  async function addPart(e?: { preventDefault?: () => void }) {
+    e?.preventDefault?.();
+    if (!box || !partName.trim() || !sku.trim() || saving) return;
     setSaving(true);
     setFormError(null);
     try {
@@ -369,84 +369,83 @@ export default function BoxPage() {
 
       <Dialog open={addOpen} onOpenChange={setAddOpen}>
         <DialogContent>
-          <form onSubmit={(e) => void addPart(e)}>
-            <DialogHeader>
-              <DialogTitle>Teil hinzufügen</DialogTitle>
-              <DialogDescription>
-                Neue Position im Behälter {box.code}.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="space-y-3 py-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="part-sku">Artikel-Nr.</Label>
-                <Input
-                  id="part-sku"
-                  value={sku}
-                  onChange={(e) => setSku(e.target.value)}
-                  placeholder="z. B. 100234"
-                  required
-                  className="font-mono"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="part-name">Name</Label>
-                <Input
-                  id="part-name"
-                  value={partName}
-                  onChange={(e) => setPartName(e.target.value)}
-                  placeholder="z. B. Schraube M5x16"
-                  required
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="part-unit">Einheit</Label>
-                <Input
-                  id="part-unit"
-                  value={unit}
-                  onChange={(e) => setUnit(e.target.value)}
-                  placeholder="Stk"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="part-qty">Anfangsmenge</Label>
-                <Input
-                  id="part-qty"
-                  type="number"
-                  min={0}
-                  step="any"
-                  value={quantity}
-                  onChange={(e) => setQuantity(e.target.value)}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="part-notes">Notiz</Label>
-                <Textarea
-                  id="part-notes"
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  rows={2}
-                />
-              </div>
-              {formError ? (
-                <p className="text-sm text-destructive">{formError}</p>
-              ) : null}
+          <DialogHeader>
+            <DialogTitle>Teil hinzufügen</DialogTitle>
+            <DialogDescription>
+              Neue Position im Behälter {box.code}.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="part-sku">Artikel-Nr.</Label>
+              <Input
+                id="part-sku"
+                value={sku}
+                onChange={(e) => setSku(e.target.value)}
+                placeholder="z. B. 100234"
+                className="font-mono"
+                autoFocus
+              />
             </div>
-            <DialogFooter>
-              <button
-                type="button"
-                className={cn(buttonVariants({ variant: "outline" }))}
-                onClick={() => setAddOpen(false)}
-              >
-                Abbrechen
-              </button>
-              <Button
-                type="submit"
-                disabled={saving || !partName.trim() || !sku.trim()}
-              >
-                {saving ? "Speichern…" : "Hinzufügen"}
-              </Button>
-            </DialogFooter>
-          </form>
+            <div className="space-y-1.5">
+              <Label htmlFor="part-name">Name</Label>
+              <Input
+                id="part-name"
+                value={partName}
+                onChange={(e) => setPartName(e.target.value)}
+                placeholder="z. B. Schraube M5x16"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="part-unit">Einheit</Label>
+              <Input
+                id="part-unit"
+                value={unit}
+                onChange={(e) => setUnit(e.target.value)}
+                placeholder="Stk"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="part-qty">Anfangsmenge</Label>
+              <Input
+                id="part-qty"
+                type="number"
+                min={0}
+                step="any"
+                value={quantity}
+                onChange={(e) => setQuantity(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="part-notes">Notiz</Label>
+              <Textarea
+                id="part-notes"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                rows={2}
+              />
+            </div>
+            {formError ? (
+              <p className="text-sm text-destructive">{formError}</p>
+            ) : null}
+          </div>
+          <DialogFooter>
+            <button
+              type="button"
+              className={cn(buttonVariants({ variant: "outline" }))}
+              onClick={() => setAddOpen(false)}
+            >
+              Abbrechen
+            </button>
+            <button
+              type="button"
+              className={cn(buttonVariants())}
+              disabled={saving || !partName.trim() || !sku.trim()}
+              onClick={(e) => void addPart(e)}
+            >
+              {saving ? "Speichern…" : "Hinzufügen"}
+            </button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

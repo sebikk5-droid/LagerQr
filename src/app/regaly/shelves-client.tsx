@@ -65,8 +65,9 @@ export default function ShelvesPage() {
     }
   }
 
-  async function createShelf(e: React.FormEvent) {
-    e.preventDefault();
+  async function createShelf(e?: { preventDefault?: () => void }) {
+    e?.preventDefault?.();
+    if (!name.trim() || saving) return;
     setSaving(true);
     setFormError(null);
     try {
@@ -168,50 +169,59 @@ export default function ShelvesPage() {
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
-          <form onSubmit={(e) => void createShelf(e)}>
-            <DialogHeader>
-              <DialogTitle>Neues Regal</DialogTitle>
-              <DialogDescription>
-                Name und Standort im Lager / in der Werkstatt.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="space-y-3 py-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="shelf-name">Name</Label>
-                <Input
-                  id="shelf-name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="z. B. Regal D"
-                  required
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="shelf-loc">Standort</Label>
-                <Input
-                  id="shelf-loc"
-                  value={location}
-                  onChange={(e) => setLocation(e.target.value)}
-                  placeholder="z. B. Lager — Rückwand"
-                />
-              </div>
-              {formError ? (
-                <p className="text-sm text-destructive">{formError}</p>
-              ) : null}
+          <DialogHeader>
+            <DialogTitle>Neues Regal</DialogTitle>
+            <DialogDescription>
+              Name und Standort im Lager / in der Werkstatt.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="shelf-name">Name</Label>
+              <Input
+                id="shelf-name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="z. B. Regal D"
+                autoFocus
+              />
             </div>
-            <DialogFooter>
-              <button
-                type="button"
-                className={cn(buttonVariants({ variant: "outline" }))}
-                onClick={() => setOpen(false)}
-              >
-                Abbrechen
-              </button>
-              <Button type="submit" disabled={saving || !name.trim()}>
-                {saving ? "Speichern…" : "Hinzufügen"}
-              </Button>
-            </DialogFooter>
-          </form>
+            <div className="space-y-1.5">
+              <Label htmlFor="shelf-loc">Standort</Label>
+              <Input
+                id="shelf-loc"
+                value={location}
+                onChange={(e) => setLocation(e.target.value)}
+                placeholder="z. B. Lager — Rückwand"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && name.trim() && !saving) {
+                    e.preventDefault();
+                    void createShelf(e);
+                  }
+                }}
+              />
+            </div>
+            {formError ? (
+              <p className="text-sm text-destructive">{formError}</p>
+            ) : null}
+          </div>
+          <DialogFooter>
+            <button
+              type="button"
+              className={cn(buttonVariants({ variant: "outline" }))}
+              onClick={() => setOpen(false)}
+            >
+              Abbrechen
+            </button>
+            <button
+              type="button"
+              className={cn(buttonVariants())}
+              disabled={saving || !name.trim()}
+              onClick={(e) => void createShelf(e)}
+            >
+              {saving ? "Speichern…" : "Hinzufügen"}
+            </button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

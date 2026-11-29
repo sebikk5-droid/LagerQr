@@ -134,16 +134,21 @@ export function PartAdjustDialog({ part, open, onOpenChange, onSaved }: Props) {
         ) : null}
 
         <DialogFooter>
-          <Button
+          <button
             type="button"
-            variant="outline"
+            className="inline-flex h-8 items-center justify-center rounded-lg border border-border bg-background px-2.5 text-sm font-medium hover:bg-muted"
             onClick={() => onOpenChange(false)}
           >
             Abbrechen
-          </Button>
-          <Button type="button" disabled={saving || !part} onClick={() => void save()}>
+          </button>
+          <button
+            type="button"
+            className="inline-flex h-8 items-center justify-center rounded-lg bg-primary px-2.5 text-sm font-medium text-primary-foreground hover:bg-primary/80 disabled:opacity-50"
+            disabled={saving || !part}
+            onClick={() => void save()}
+          >
             {saving ? "Speichern…" : "Korrektur speichern"}
-          </Button>
+          </button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

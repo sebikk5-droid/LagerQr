@@ -96,8 +96,9 @@ export default function ShelfDetailPage() {
     }
   }
 
-  async function createBox(e: React.FormEvent) {
-    e.preventDefault();
+  async function createBox(e?: { preventDefault?: () => void }) {
+    e?.preventDefault?.();
+    if (!name.trim() || saving) return;
     setSaving(true);
     setFormError(null);
     try {
@@ -221,51 +222,54 @@ export default function ShelfDetailPage() {
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
-          <form onSubmit={(e) => void createBox(e)}>
-            <DialogHeader>
-              <DialogTitle>Neuer Behälter</DialogTitle>
-              <DialogDescription>
-                Der QR-Code wird automatisch vergeben.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="space-y-3 py-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="box-name">Name / Etikett</Label>
-                <Input
-                  id="box-name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="z. B. Behälter D-01"
-                  required
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="box-notes">Notiz</Label>
-                <Textarea
-                  id="box-notes"
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="z. B. Sonderschrauben"
-                  rows={2}
-                />
-              </div>
-              {formError ? (
-                <p className="text-sm text-destructive">{formError}</p>
-              ) : null}
+          <DialogHeader>
+            <DialogTitle>Neuer Behälter</DialogTitle>
+            <DialogDescription>
+              Der QR-Code wird automatisch vergeben.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="box-name">Name / Etikett</Label>
+              <Input
+                id="box-name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="z. B. Behälter D-01"
+                autoFocus
+              />
             </div>
-            <DialogFooter>
-              <button
-                type="button"
-                className={cn(buttonVariants({ variant: "outline" }))}
-                onClick={() => setOpen(false)}
-              >
-                Abbrechen
-              </button>
-              <Button type="submit" disabled={saving || !name.trim()}>
-                {saving ? "Speichern…" : "Hinzufügen"}
-              </Button>
-            </DialogFooter>
-          </form>
+            <div className="space-y-1.5">
+              <Label htmlFor="box-notes">Notiz</Label>
+              <Textarea
+                id="box-notes"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="z. B. Sonderschrauben"
+                rows={2}
+              />
+            </div>
+            {formError ? (
+              <p className="text-sm text-destructive">{formError}</p>
+            ) : null}
+          </div>
+          <DialogFooter>
+            <button
+              type="button"
+              className={cn(buttonVariants({ variant: "outline" }))}
+              onClick={() => setOpen(false)}
+            >
+              Abbrechen
+            </button>
+            <button
+              type="button"
+              className={cn(buttonVariants())}
+              disabled={saving || !name.trim()}
+              onClick={(e) => void createBox(e)}
+            >
+              {saving ? "Speichern…" : "Hinzufügen"}
+            </button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
