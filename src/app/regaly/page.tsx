@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { AuthGate } from "@/components/auth-gate";
 import ShelvesPage from "./shelves-client";
 
 export default function Page() {
@@ -12,7 +13,9 @@ export default function Page() {
         </div>
       }
     >
-      <ShelvesPage />
+      <AuthGate path="/regaly">
+        <ShelvesPage />
+      </AuthGate>
     </Suspense>
   );
 }

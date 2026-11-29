@@ -66,6 +66,7 @@ export async function POST(request: Request) {
   response.cookies.set(ACCESS_COOKIE, await accessTokenForPin(getAccessPin()), {
     httpOnly: true,
     sameSite: "lax",
+    // Hosted apps are always HTTPS; local dev stays non-secure.
     secure: process.env.NODE_ENV === "production",
     path: "/",
     maxAge: 60 * 60 * 24 * 30,

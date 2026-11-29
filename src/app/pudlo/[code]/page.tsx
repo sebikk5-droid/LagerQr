@@ -1,7 +1,19 @@
 import { Suspense } from "react";
+import { AuthGate } from "@/components/auth-gate";
 import BoxPage from "./box-client";
 
-export default function Page() {
+type Props = { params: Promise<{ code: string }> };
+
+async function Gate({ params }: Props) {
+  const { code } = await params;
+  return (
+    <AuthGate path={`/pudlo/${code}`}>
+      <BoxPage />
+    </AuthGate>
+  );
+}
+
+export default function Page({ params }: Props) {
   return (
     <Suspense
       fallback={
@@ -12,7 +24,7 @@ export default function Page() {
         </div>
       }
     >
-      <BoxPage />
+      <Gate params={params} />
     </Suspense>
   );
 }
