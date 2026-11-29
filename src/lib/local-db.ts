@@ -41,3 +41,15 @@ export function getLocalDb() {
   db ??= new InventoryDB();
   return db;
 }
+
+/** Wipe offline warehouse copy on logout so shared devices stay clean. */
+export async function clearLocalInventory() {
+  if (typeof window === "undefined") return;
+  const local = getLocalDb();
+  await local.shelves.clear();
+  await local.boxes.clear();
+  await local.parts.clear();
+  await local.adjustments.clear();
+  await local.outbox.clear();
+  await local.meta.clear();
+}

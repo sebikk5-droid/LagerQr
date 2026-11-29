@@ -8,9 +8,13 @@ import {
 
 export async function POST() {
   const jar = await cookies();
-  await destroySession(jar.get(ACCESS_COOKIE)?.value);
+  try {
+    await destroySession(jar.get(ACCESS_COOKIE)?.value);
+  } catch {
+    // Session table may be missing on first boot — still clear cookie.
+  }
 
-  const response = NextResponse.json({ ok: true });
+  const response = NextResponse.json({ ok: true, clearLocal: true });
   response.cookies.set(ACCESS_COOKIE, "", sessionCookieOptions(0));
   return response;
 }
