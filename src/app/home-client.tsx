@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import {
   ArrowRight,
   Boxes,
+  ClipboardList,
   Download,
   Package,
   ScanLine,
@@ -89,6 +90,16 @@ export default function HomePage() {
               <Boxes data-icon="inline-start" />
               Regale ansehen
             </Link>
+            <Link
+              href="/bestand"
+              className={cn(
+                buttonVariants({ size: "lg", variant: "outline" }),
+                "border-white/30 bg-white/10 text-white hover:bg-white/20 hover:text-white",
+              )}
+            >
+              <ClipboardList data-icon="inline-start" />
+              Bestand drucken
+            </Link>
           </div>
         </div>
       </section>
@@ -104,46 +115,63 @@ export default function HomePage() {
         />
       </section>
 
-      <section className="rounded-2xl border border-border/80 bg-card/70 px-4 py-4 space-y-2">
-        <h2 className="text-lg font-semibold tracking-tight">Datensicherung</h2>
-        <p className="text-sm text-muted-foreground">
-          Kopie der Cloud-Daten als JSON-Datei auf dieses Gerät speichern.
-        </p>
-        <button
-          type="button"
-          className={cn(buttonVariants({ variant: "outline" }))}
-          disabled={exporting}
-          onClick={() => {
-            void (async () => {
-              setExporting(true);
-              setExportMsg(null);
-              try {
-                const res = await fetch("/api/export");
-                if (!res.ok) {
-                  throw new Error("Backup fehlgeschlagen — bitte neu anmelden.");
+      <section className="rounded-2xl border border-border/80 bg-card/70 px-4 py-4 space-y-3">
+        <div>
+          <h2 className="text-lg font-semibold tracking-tight">
+            Liste & Sicherung
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Bestandsliste drucken oder Cloud-Daten als JSON sichern.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href="/bestand"
+            className={cn(buttonVariants({ variant: "outline" }))}
+          >
+            <ClipboardList data-icon="inline-start" />
+            Bestandsliste
+          </Link>
+          <button
+            type="button"
+            className={cn(buttonVariants({ variant: "outline" }))}
+            disabled={exporting}
+            onClick={() => {
+              void (async () => {
+                setExporting(true);
+                setExportMsg(null);
+                try {
+                  const res = await fetch("/api/export");
+                  if (!res.ok) {
+                    throw new Error(
+                      "Backup fehlgeschlagen — bitte neu anmelden.",
+                    );
+                  }
+                  const blob = await res.blob();
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement("a");
+                  const stamp = new Date().toISOString().slice(0, 10);
+                  a.href = url;
+                  a.download = `lagerqr-backup-${stamp}.json`;
+                  a.click();
+                  URL.revokeObjectURL(url);
+                  setExportMsg("Backup gespeichert.");
+                } catch (err) {
+                  setExportMsg(
+                    err instanceof Error
+                      ? err.message
+                      : "Backup fehlgeschlagen.",
+                  );
+                } finally {
+                  setExporting(false);
                 }
-                const blob = await res.blob();
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement("a");
-                const stamp = new Date().toISOString().slice(0, 10);
-                a.href = url;
-                a.download = `lagerqr-backup-${stamp}.json`;
-                a.click();
-                URL.revokeObjectURL(url);
-                setExportMsg("Backup gespeichert.");
-              } catch (err) {
-                setExportMsg(
-                  err instanceof Error ? err.message : "Backup fehlgeschlagen.",
-                );
-              } finally {
-                setExporting(false);
-              }
-            })();
-          }}
-        >
-          <Download data-icon="inline-start" />
-          {exporting ? "Wird geladen…" : "Backup herunterladen"}
-        </button>
+              })();
+            }}
+          >
+            <Download data-icon="inline-start" />
+            {exporting ? "Wird geladen…" : "Backup herunterladen"}
+          </button>
+        </div>
         {exportMsg ? (
           <p className="text-xs text-muted-foreground">{exportMsg}</p>
         ) : null}

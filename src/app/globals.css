@@ -103,9 +103,20 @@
   }
   body {
     background: white !important;
+    color: black !important;
   }
   main {
     max-width: none !important;
-    padding: 0 !important;
+    padding: 0.5cm !important;
+  }
+  table {
+    page-break-inside: auto;
+  }
+  tr {
+    page-break-inside: avoid;
+    page-break-after: auto;
+  }
+  thead {
+    display: table-header-group;
   }
 }

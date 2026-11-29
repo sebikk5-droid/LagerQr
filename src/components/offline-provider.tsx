@@ -69,7 +69,7 @@ export function OfflineProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <OfflineContext.Provider value={{ offline, syncing, lastMessage, sync }}>
-      <div className="mb-3 flex items-center justify-between gap-2 rounded-xl border border-border/70 bg-card/80 px-3 py-2 text-xs sm:text-sm">
+      <div className="mb-3 flex items-center justify-between gap-2 rounded-xl border border-border/70 bg-card/80 px-3 py-2 text-xs sm:text-sm print:hidden">
         <div className="flex min-w-0 items-center gap-2 text-muted-foreground">
           {offline ? (
             <CloudOff className="size-4 shrink-0 text-amber-700" />

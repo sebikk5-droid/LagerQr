@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Boxes, Home, LogOut, QrCode, ScanLine } from "lucide-react";
+import { Boxes, ClipboardList, Home, LogOut, QrCode, ScanLine } from "lucide-react";
 import { cn } from "cn";
 import { clearLocalInventory } from "@/lib/local-db";
 
 const links = [
   { href: "/", label: "Start", icon: Home },
   { href: "/regaly", label: "Regale", icon: Boxes },
+  { href: "/bestand", label: "Bestand", icon: ClipboardList },
   { href: "/skan", label: "Scannen", icon: ScanLine },
 ];
 
