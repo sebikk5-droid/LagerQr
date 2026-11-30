@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import {
   ArrowLeft,
@@ -9,6 +9,7 @@ import {
   Pencil,
   Plus,
   QrCode,
+  ScanLine,
   SlidersHorizontal,
   Trash2,
 } from "lucide-react";
@@ -41,9 +42,11 @@ import { useOffline } from "@/components/offline-provider";
 
 export default function BehaelterPage() {
   const params = useParams<{ code: string }>();
+  const search = useSearchParams();
   const router = useRouter();
   const { lastMessage } = useOffline();
   const code = decodeURIComponent(params.code);
+  const fromScan = search.get("from") === "skan";
 
   const [box, setBox] = useState<BoxDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -248,13 +251,32 @@ export default function BehaelterPage() {
   return (
     <div className="space-y-6">
       <div className="space-y-3">
-        <Link
-          href={`/regaly?open=${encodeURIComponent(box.shelf_id)}`}
-          className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="size-3.5" />
-          {box.shelf_name || "Regale"}
-        </Link>
+        <div className="flex flex-wrap items-center gap-3">
+          <Link
+            href={
+              fromScan
+                ? "/skan"
+                : `/regaly?open=${encodeURIComponent(box.shelf_id)}`
+            }
+            className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+          >
+            <ArrowLeft className="size-3.5" />
+            {fromScan ? "Zurück zum Scanner" : box.shelf_name || "Regale"}
+          </Link>
+          <Link
+            href="/skan"
+            className={cn(
+              buttonVariants({
+                variant: fromScan ? "default" : "outline",
+                size: "sm",
+              }),
+              "inline-flex",
+            )}
+          >
+            <ScanLine className="size-3.5" />
+            Weiter scannen
+          </Link>
+        </div>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="font-mono text-sm font-semibold tracking-wide text-amber-800">

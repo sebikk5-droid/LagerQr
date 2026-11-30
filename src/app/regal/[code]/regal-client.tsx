@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "cn";
@@ -9,8 +9,10 @@ import { getShelfByCode, syncNow } from "@/lib/inventory";
 
 export default function RegalRedirect() {
   const params = useParams<{ code: string }>();
+  const search = useSearchParams();
   const router = useRouter();
   const code = decodeURIComponent(params.code || "");
+  const fromScan = search.get("from") === "skan";
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -24,7 +26,9 @@ export default function RegalRedirect() {
           setError("Regal nicht gefunden.");
           return;
         }
-        router.replace(`/regaly?open=${encodeURIComponent(shelf.id)}`);
+        const qs = new URLSearchParams({ open: shelf.id });
+        if (fromScan) qs.set("from", "skan");
+        router.replace(`/regaly?${qs.toString()}`);
       } catch (err) {
         if (!cancelled) {
           setError(err instanceof Error ? err.message : "Ladefehler");
@@ -35,7 +39,7 @@ export default function RegalRedirect() {
     return () => {
       cancelled = true;
     };
-  }, [code, router]);
+  }, [code, fromScan, router]);
 
   if (error) {
     return (

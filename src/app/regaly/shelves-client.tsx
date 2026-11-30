@@ -9,6 +9,7 @@ import {
   Pencil,
   Plus,
   QrCode,
+  ScanLine,
   SlidersHorizontal,
   Trash2,
 } from "lucide-react";
@@ -47,6 +48,7 @@ export default function ShelvesPage() {
   const { lastMessage } = useOffline();
   const search = useSearchParams();
   const openFromUrl = search.get("open");
+  const fromScan = search.get("from") === "skan";
   const [groups, setGroups] = useState<ShelfGroup[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -283,18 +285,29 @@ export default function ShelvesPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-heading text-2xl font-semibold tracking-tight">
           Regale
         </h1>
-        <button
-          type="button"
-          className={cn(buttonVariants({ size: "sm" }))}
-          onClick={openCreateShelf}
-        >
-          <Plus className="size-4" />
-          Regal
-        </button>
+        <div className="flex flex-wrap gap-2">
+          {fromScan ? (
+            <Link
+              href="/skan"
+              className={cn(buttonVariants({ size: "sm" }), "inline-flex")}
+            >
+              <ScanLine className="size-4" />
+              Weiter scannen
+            </Link>
+          ) : null}
+          <button
+            type="button"
+            className={cn(buttonVariants({ size: "sm", variant: fromScan ? "outline" : "default" }))}
+            onClick={openCreateShelf}
+          >
+            <Plus className="size-4" />
+            Regal
+          </button>
+        </div>
       </div>
 
       {error ? (

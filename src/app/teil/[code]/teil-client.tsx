@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import {
   ArrowLeft,
@@ -9,6 +9,7 @@ import {
   PackageMinus,
   Pencil,
   QrCode,
+  ScanLine,
   Trash2,
 } from "lucide-react";
 import { PartEditDialog } from "@/components/part-edit-dialog";
@@ -29,9 +30,11 @@ import { useOffline } from "@/components/offline-provider";
 
 export default function TeilClient() {
   const params = useParams<{ code: string }>();
+  const search = useSearchParams();
   const router = useRouter();
   const { lastMessage } = useOffline();
   const code = decodeURIComponent(params.code || "");
+  const fromScan = search.get("from") === "skan";
 
   const [part, setPart] = useState<Part | null>(null);
   const [backHref, setBackHref] = useState("/skan");
@@ -51,7 +54,9 @@ export default function TeilClient() {
       const data = await getPartByCode(code);
       if (!data) throw new Error("Teil nicht gefunden.");
       setPart(data);
-      if (data.box_id) {
+      if (fromScan) {
+        setBackHref("/skan");
+      } else if (data.box_id) {
         const box = await getLocalDb().boxes.get(data.box_id);
         setBackHref(
           box
@@ -69,7 +74,7 @@ export default function TeilClient() {
     } finally {
       setLoading(false);
     }
-  }, [code]);
+  }, [code, fromScan]);
 
   useEffect(() => {
     void load();
@@ -160,13 +165,25 @@ export default function TeilClient() {
   return (
     <div className="space-y-5">
       <div className="space-y-3">
-        <Link
-          href={backHref}
-          className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="size-3.5" />
-          Zurück
-        </Link>
+        <div className="flex flex-wrap items-center gap-3">
+          <Link
+            href={backHref}
+            className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+          >
+            <ArrowLeft className="size-3.5" />
+            {fromScan ? "Zurück zum Scanner" : "Zurück"}
+          </Link>
+          <Link
+            href="/skan"
+            className={cn(
+              buttonVariants({ variant: fromScan ? "default" : "outline", size: "sm" }),
+              "inline-flex",
+            )}
+          >
+            <ScanLine className="size-3.5" />
+            Weiter scannen
+          </Link>
+        </div>
         <div>
           <p className="font-mono text-sm font-semibold tracking-wide text-amber-800">
             {part.code}
