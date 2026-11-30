@@ -69,6 +69,7 @@ export async function listShelves(): Promise<Shelf[]> {
     shelves.map(async (shelf) => ({
       ...shelf,
       box_count: await db.boxes.where("shelf_id").equals(shelf.id).count(),
+      part_count: await db.parts.where("shelf_id").equals(shelf.id).count(),
     })),
   );
   return withCounts.sort((a, b) => naturalCompare(a.name, b.name));

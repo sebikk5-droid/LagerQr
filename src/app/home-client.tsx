@@ -70,6 +70,10 @@ export default function HomePage() {
   }, [query, lastMessage]);
 
   const boxTotal = shelves.reduce((sum, s) => sum + Number(s.box_count ?? 0), 0);
+  const partTotal = shelves.reduce(
+    (sum, s) => sum + Number(s.part_count ?? 0),
+    0,
+  );
 
   return (
     <div className="space-y-8">
@@ -180,15 +184,11 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Stat label="Regale" value={loading ? "…" : String(shelves.length)} />
         <Stat label="Behälter" value={loading ? "…" : String(boxTotal)} />
-        <Stat
-          label="Schnellaktion"
-          value="Scan"
-          className="col-span-2 sm:col-span-1"
-          href="/skan"
-        />
+        <Stat label="Teile" value={loading ? "…" : String(partTotal)} />
+        <Stat label="Schnellaktion" value="Scan" href="/skan" />
       </section>
 
       <section className="rounded-2xl border border-border/80 bg-card/70 px-4 py-4 space-y-3">
@@ -301,10 +301,16 @@ export default function HomePage() {
                       {shelf.location || "Ohne Standort"}
                     </p>
                   </div>
-                  <span className="inline-flex items-center gap-1 rounded-lg bg-muted px-2 py-1 text-xs font-medium text-muted-foreground">
-                    <Package className="size-3.5" />
-                    {shelf.box_count ?? 0}
-                  </span>
+                  <div className="flex shrink-0 flex-col items-end gap-1 text-xs font-medium text-muted-foreground">
+                    <span className="inline-flex items-center gap-1 rounded-lg bg-muted px-2 py-1">
+                      <Package className="size-3.5" />
+                      {shelf.part_count ?? 0} Teile
+                    </span>
+                    <span className="inline-flex items-center gap-1 rounded-lg bg-muted/70 px-2 py-1">
+                      <Boxes className="size-3.5" />
+                      {shelf.box_count ?? 0} Behälter
+                    </span>
+                  </div>
                 </Link>
               </li>
             ))}

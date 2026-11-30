@@ -5,6 +5,8 @@ export type Shelf = {
   location: string;
   created_at: string;
   box_count?: number;
+  /** Teile on this shelf (in Behältern + direkt am Regal). */
+  part_count?: number;
 };
 
 export type Box = {
