@@ -33,11 +33,13 @@ function buildLabelHtml(payload: LabelPayload): string {
   <style>
     @page { margin: 8mm; size: auto; }
     * { box-sizing: border-box; }
-    body {
+    html, body {
       margin: 0;
       font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
       color: #0f172a;
       background: #fff;
+    }
+    body {
       display: grid;
       place-items: center;
       min-height: 100vh;
@@ -46,8 +48,6 @@ function buildLabelHtml(payload: LabelPayload): string {
       width: min(100%, 90mm);
       text-align: center;
       padding: 8mm 6mm;
-      border: 1px solid #cbd5e1;
-      border-radius: 4mm;
     }
     .qr { display: flex; justify-content: center; margin-bottom: 4mm; }
     .qr svg { width: 55mm; height: 55mm; max-width: 100%; }
@@ -67,16 +67,6 @@ function buildLabelHtml(payload: LabelPayload): string {
       padding: 12mm 4mm;
       border: 1px dashed #94a3b8;
     }
-    .hint {
-      display: none;
-      margin-top: 6mm;
-      font-size: 10pt;
-      color: #64748b;
-    }
-    @media screen {
-      .hint { display: block; }
-      body { background: #f8fafc; }
-    }
   </style>
 </head>
 <body>
@@ -85,81 +75,79 @@ function buildLabelHtml(payload: LabelPayload): string {
     <p class="code">${code}</p>
     <p class="name">${name}</p>
     ${shelf}
-    <p class="hint">Druckdialog sollte sich öffnen. Falls nicht: Menü → Drucken.</p>
   </div>
-  <script>
-    window.addEventListener("load", function () {
-      setTimeout(function () {
-        try { window.focus(); window.print(); } catch (e) {}
-      }, 120);
-    });
-  </script>
 </body>
 </html>`;
 }
 
-function writeAndPrint(doc: Document, html: string): void {
-  doc.open();
-  doc.write(html);
-  doc.close();
-}
-
 /**
- * Print a QR label. Uses a popup or hidden iframe so dialogs/PWA shell
- * don't block the browser print dialog.
+ * Print a QR label without opening a new browser tab/window
+ * (new windows are hard to leave on phones / PWA).
  */
 export function printQrLabel(payload: LabelPayload): { ok: boolean; reason?: string } {
   if (typeof window === "undefined") {
     return { ok: false, reason: "Kein Browser." };
   }
 
-  const html = buildLabelHtml(payload);
-
-  // 1) Dedicated tab/window — best on desktop and many phones.
-  try {
-    const popup = window.open("", "_blank");
-    if (popup) {
-      writeAndPrint(popup.document, html);
+  // Prefer printing the current page when we are already on /etikett.
+  if (window.location.pathname.startsWith("/etikett")) {
+    try {
+      window.print();
       return { ok: true };
+    } catch {
+      return { ok: false, reason: "Drucken nicht möglich." };
     }
-  } catch {
-    // fall through
   }
 
-  // 2) Hidden iframe — works when popups are blocked.
+  const html = buildLabelHtml(payload);
+
+  // Hidden iframe only — never window.open (traps users on mobile).
   try {
+    const existing = document.getElementById("lagerqr-print-frame");
+    existing?.remove();
+
     const iframe = document.createElement("iframe");
+    iframe.id = "lagerqr-print-frame";
     iframe.setAttribute("title", "Etikett drucken");
-    iframe.style.position = "fixed";
-    iframe.style.right = "0";
-    iframe.style.bottom = "0";
-    iframe.style.width = "0";
-    iframe.style.height = "0";
-    iframe.style.border = "0";
-    iframe.style.opacity = "0";
-    iframe.style.pointerEvents = "none";
+    iframe.setAttribute("aria-hidden", "true");
+    iframe.style.cssText =
+      "position:fixed;right:0;bottom:0;width:1px;height:1px;opacity:0;border:0;pointer-events:none;";
     document.body.appendChild(iframe);
 
     const frameWindow = iframe.contentWindow;
     const frameDoc = frameWindow?.document;
     if (!frameWindow || !frameDoc) {
       iframe.remove();
-      return { ok: false, reason: "Druckfenster konnte nicht geöffnet werden." };
+      return { ok: false, reason: "Druckrahmen fehlgeschlagen." };
     }
 
-    writeAndPrint(frameDoc, html);
+    frameDoc.open();
+    frameDoc.write(html);
+    frameDoc.close();
 
     const cleanup = () => {
-      window.setTimeout(() => iframe.remove(), 60_000);
+      window.setTimeout(() => iframe.remove(), 1500);
     };
+
+    const trigger = () => {
+      try {
+        frameWindow.focus();
+        frameWindow.print();
+      } catch {
+        // ignore
+      } finally {
+        cleanup();
+      }
+    };
+
     frameWindow.addEventListener("afterprint", cleanup);
-    window.setTimeout(cleanup, 60_000);
+    // Wait for SVG/layout, then print.
+    window.setTimeout(trigger, 200);
     return { ok: true };
   } catch {
     return {
       ok: false,
-      reason:
-        "Drucken nicht möglich. Seite im Safari/Chrome-Tab öffnen (nicht nur Home-Bildschirm) und erneut versuchen.",
+      reason: "Drucken nicht möglich — „Teilen“ nutzen.",
     };
   }
 }

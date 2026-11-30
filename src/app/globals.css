@@ -139,4 +139,12 @@
     background: transparent !important;
     padding: 0 !important;
   }
+
+  /* Dedicated etikett page: hide chrome, keep the label card. */
+  body:has([data-etikett-page]) header,
+  body:has([data-etikett-page]) nav,
+  body:has([data-etikett-page]) footer,
+  body:has([data-etikett-page]) .print\:hidden {
+    display: none !important;
+  }
 }

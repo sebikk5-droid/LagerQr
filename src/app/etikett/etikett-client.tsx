@@ -21,6 +21,7 @@ export default function EtikettClient() {
   const qrRef = useRef<HTMLDivElement>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
   const title = useMemo(() => code || "Etikett", [code]);
 
@@ -82,21 +83,24 @@ export default function EtikettClient() {
 
   function handlePrint() {
     setMsg(null);
-    const svgMarkup = qrRef.current?.querySelector("svg")?.outerHTML;
-    const result = printQrLabel({
-      code,
-      name,
-      shelfName,
-      svgMarkup,
-    });
-    if (!result.ok) {
+    // Same-tab print only — never open a new window on the phone.
+    try {
+      window.print();
+      setMsg("Wenn kein Dialog erscheint: „Teilen“ nutzen.");
+    } catch {
+      const svgMarkup = qrRef.current?.querySelector("svg")?.outerHTML;
+      const result = printQrLabel({
+        code,
+        name,
+        shelfName,
+        svgMarkup,
+      });
       setMsg(
-        result.reason ||
-          "Drucken nicht möglich — unten „Teilen“ oder Bild speichern.",
+        result.ok
+          ? "Wenn kein Dialog erscheint: „Teilen“ nutzen."
+          : result.reason || "Drucken nicht möglich — „Teilen“ nutzen.",
       );
-      return;
     }
-    setMsg("Druckdialog sollte erscheinen…");
   }
 
   async function handleShare() {
@@ -133,14 +137,13 @@ export default function EtikettClient() {
         return;
       }
 
-      // Fallback download
+      // Fallback: show image in-page (no new window).
       const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `etikett-${code || "qr"}.png`;
-      a.click();
-      URL.revokeObjectURL(url);
-      setMsg("Bild gespeichert.");
+      setPreviewUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return url;
+      });
+      setMsg("Bild unten — lange drücken → Sichern / Drucken.");
     } catch (err) {
       if (err instanceof Error && err.name === "AbortError") {
         setMsg(null);
@@ -158,16 +161,16 @@ export default function EtikettClient() {
     try {
       const blob = await makePngBlob();
       const url = URL.createObjectURL(blob);
+      setPreviewUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return url;
+      });
+      // Try download attribute (desktop); on iOS user long-presses the preview.
       const a = document.createElement("a");
       a.href = url;
       a.download = `etikett-${code || "qr"}.png`;
       a.click();
-      // iOS often ignores download — open image so user can long-press save.
-      window.setTimeout(() => {
-        window.open(url, "_blank");
-        window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-      }, 250);
-      setMsg("Bild geöffnet — lange drücken → Bild sichern.");
+      setMsg("Bild unten — lange drücken → Sichern / Drucken.");
     } catch (err) {
       setMsg(err instanceof Error ? err.message : "Speichern fehlgeschlagen.");
     } finally {
@@ -189,7 +192,7 @@ export default function EtikettClient() {
   }
 
   return (
-    <div className="mx-auto max-w-sm space-y-5">
+    <div data-etikett-page className="mx-auto max-w-sm space-y-5">
       <div className="flex flex-wrap items-center gap-3 print:hidden">
         <button
           type="button"
@@ -201,7 +204,7 @@ export default function EtikettClient() {
         </button>
       </div>
 
-      <div className="rounded-3xl border border-border/80 bg-white p-6 text-center text-slate-900 shadow-sm">
+      <div className="rounded-3xl border border-border/80 bg-white p-6 text-center text-slate-900 shadow-sm print:border-0 print:shadow-none">
         <div ref={qrRef} className="flex justify-center">
           <QRCodeSVG
             value={code}
@@ -253,6 +256,16 @@ export default function EtikettClient() {
             Am iPhone oft am besten: <strong>Teilen</strong> → Drucker / Fotos.
           </p>
         )}
+        {previewUrl ? (
+          <div className="overflow-hidden rounded-2xl border border-border bg-white p-3">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={previewUrl}
+              alt={`Etikett ${code}`}
+              className="mx-auto h-auto w-full max-w-[280px]"
+            />
+          </div>
+        ) : null}
       </div>
     </div>
   );
