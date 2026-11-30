@@ -1,11 +1,12 @@
 /* LagerQR service worker — cache pages + Next CSS/JS for full offline UI. */
-const CACHE = "lagerqr-app-v8";
+const CACHE = "lagerqr-app-v9";
 const PRECACHE = [
   "/",
   "/regaly",
   "/bestand",
   "/skan",
   "/suchen",
+  "/etikett",
   "/login",
   "/offline.html",
   "/manifest.webmanifest",

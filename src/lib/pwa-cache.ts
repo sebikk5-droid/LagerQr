@@ -4,6 +4,7 @@ const APP_ROUTES = [
   "/bestand",
   "/skan",
   "/suchen",
+  "/etikett",
   "/login",
   "/offline.html",
   "/manifest.webmanifest",
