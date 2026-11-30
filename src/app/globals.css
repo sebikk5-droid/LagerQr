@@ -98,6 +98,7 @@
 @media print {
   header,
   nav,
+  footer,
   .print\:hidden {
     display: none !important;
   }
@@ -118,5 +119,24 @@
   }
   thead {
     display: table-header-group;
+  }
+
+  /* QR label dialogs / overlays: print only the label when present. */
+  body:has([data-print-label]) header,
+  body:has([data-print-label]) nav,
+  body:has([data-print-label]) footer,
+  body:has([data-print-label]) [data-slot="dialog-overlay"] {
+    display: none !important;
+  }
+  body:has([data-print-label]) [data-slot="dialog-content"] {
+    position: static !important;
+    inset: auto !important;
+    transform: none !important;
+    max-width: none !important;
+    width: auto !important;
+    box-shadow: none !important;
+    border: 0 !important;
+    background: transparent !important;
+    padding: 0 !important;
   }
 }
