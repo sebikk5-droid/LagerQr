@@ -16,7 +16,7 @@ function escapeHtml(value: string): string {
 
 async function svgMarkupToPngDataUrl(
   svgMarkup: string,
-  pixelSize = 1200,
+  pixelSize = 1400,
 ): Promise<string | null> {
   try {
     let svg = svgMarkup.trim();
@@ -24,7 +24,6 @@ async function svgMarkupToPngDataUrl(
     if (!/\sxmlns=/.test(svg)) {
       svg = svg.replace(/<svg\b/i, '<svg xmlns="http://www.w3.org/2000/svg"');
     }
-    // Normalize intrinsic size so rasterization is sharp.
     svg = svg.replace(/\s(width|height)="[^"]*"/gi, "");
     svg = svg.replace(
       /<svg\b/i,
@@ -57,6 +56,10 @@ async function svgMarkupToPngDataUrl(
   }
 }
 
+/**
+ * A4 sheet with a large QR (~80mm). Tiny label-roll paper sizes scale
+ * everything down to ~1×4cm — we explicitly request A4.
+ */
 function buildLabelHtml(
   payload: LabelPayload,
   qrImageDataUrl: string | null,
@@ -68,7 +71,7 @@ function buildLabelHtml(
     : "";
 
   const qr = qrImageDataUrl
-    ? `<img class="qr-img" src="${qrImageDataUrl}" alt="QR ${code}" width="700" height="700" />`
+    ? `<img class="qr-img" src="${qrImageDataUrl}" alt="QR ${code}" />`
     : `<div class="fallback">QR: ${code}</div>`;
 
   return `<!DOCTYPE html>
@@ -78,13 +81,17 @@ function buildLabelHtml(
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Etikett ${code}</title>
   <style>
-    @page { margin: 12mm; size: A4; }
+    /* Force A4 — label printers with 12×40mm tape shrink content to ~1×4cm. */
+    @page {
+      size: A4 portrait;
+      margin: 18mm;
+    }
     * { box-sizing: border-box; }
     html, body {
       margin: 0;
       padding: 0;
-      width: 100%;
-      height: 100%;
+      width: 210mm;
+      min-height: 297mm;
       font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
       color: #0f172a;
       background: #fff;
@@ -93,55 +100,67 @@ function buildLabelHtml(
       display: flex;
       align-items: flex-start;
       justify-content: center;
-      padding-top: 10mm;
+      padding-top: 20mm;
     }
     .label {
-      width: 100mm;
+      width: 120mm;
       text-align: center;
+    }
+    .hint {
+      font-size: 9pt;
+      color: #64748b;
+      margin: 0 0 8mm;
     }
     .qr {
       display: flex;
       justify-content: center;
-      margin: 0 0 6mm;
+      margin: 0 0 8mm;
     }
     .qr-img {
-      width: 70mm !important;
-      height: 70mm !important;
-      max-width: 70mm !important;
-      max-height: 70mm !important;
+      width: 80mm;
+      height: 80mm;
+      max-width: 80mm;
+      max-height: 80mm;
       image-rendering: pixelated;
     }
     .code {
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 28pt;
+      font-size: 36pt;
       font-weight: 800;
       letter-spacing: 0.04em;
-      margin: 0 0 3mm;
+      margin: 0 0 4mm;
       word-break: break-all;
-      line-height: 1.15;
+      line-height: 1.1;
     }
     .name {
-      font-size: 18pt;
+      font-size: 22pt;
       font-weight: 700;
       margin: 0;
       line-height: 1.2;
     }
     .shelf {
-      font-size: 14pt;
+      font-size: 16pt;
       color: #475569;
-      margin: 3mm 0 0;
+      margin: 4mm 0 0;
       font-weight: 500;
     }
     .fallback {
       font-family: ui-monospace, monospace;
-      font-size: 18pt;
-      padding: 16mm 4mm;
+      font-size: 22pt;
+      padding: 20mm 4mm;
       border: 1px dashed #94a3b8;
+    }
+    @media screen {
+      html, body {
+        width: 100%;
+        min-height: 100%;
+      }
     }
   </style>
 </head>
 <body>
   <div class="label">
+    <p class="hint">Papier im Dialog: <strong>A4</strong> (nicht Etikettenrolle 12×40&nbsp;mm)</p>
     <div class="qr">${qr}</div>
     <p class="code">${code}</p>
     <p class="name">${name}</p>
@@ -152,8 +171,8 @@ function buildLabelHtml(
 }
 
 /**
- * Print a QR label at real label size (~70mm), without a new browser tab.
- * Uses a full-page iframe (1×1px iframes print QR at ~1cm on phones).
+ * Print a large A4 QR label. Uses a full-page iframe (never 1×1px —
+ * that printed at ~1cm) and an 80mm PNG.
  */
 export async function printQrLabel(
   payload: LabelPayload,
@@ -168,7 +187,7 @@ export async function printQrLabel(
     document.querySelector("[data-print-label] svg")?.outerHTML ||
     "";
 
-  const png = svgMarkup ? await svgMarkupToPngDataUrl(svgMarkup, 1200) : null;
+  const png = svgMarkup ? await svgMarkupToPngDataUrl(svgMarkup, 1400) : null;
   const html = buildLabelHtml(payload, png);
 
   try {
@@ -177,12 +196,13 @@ export async function printQrLabel(
     const iframe = document.createElement("iframe");
     iframe.id = "lagerqr-print-frame";
     iframe.setAttribute("title", "Etikett drucken");
-    // Full viewport size is required — tiny iframes print content at ~1cm.
     iframe.style.cssText = [
       "position:fixed",
       "inset:0",
       "width:100vw",
       "height:100vh",
+      "min-width:210mm",
+      "min-height:297mm",
       "border:0",
       "margin:0",
       "padding:0",
@@ -203,9 +223,7 @@ export async function printQrLabel(
     frameDoc.close();
 
     const cleanup = () => {
-      window.setTimeout(() => {
-        iframe.remove();
-      }, 800);
+      window.setTimeout(() => iframe.remove(), 800);
     };
 
     await new Promise<void>((resolve) => {
@@ -215,12 +233,12 @@ export async function printQrLabel(
         return;
       }
       if (img.complete) {
-        window.setTimeout(resolve, 50);
+        window.setTimeout(resolve, 80);
         return;
       }
       img.onload = () => resolve();
       img.onerror = () => resolve();
-      window.setTimeout(resolve, 800);
+      window.setTimeout(resolve, 1000);
     });
 
     frameWindow.addEventListener("afterprint", cleanup);
@@ -231,7 +249,6 @@ export async function printQrLabel(
       cleanup();
       return { ok: false, reason: "Drucken nicht möglich — „Teilen“ nutzen." };
     }
-    // Safety cleanup if afterprint never fires (iOS).
     window.setTimeout(cleanup, 60_000);
     return { ok: true };
   } catch {

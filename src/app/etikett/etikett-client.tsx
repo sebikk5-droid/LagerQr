@@ -261,7 +261,9 @@ export default function EtikettClient() {
           <p className="text-center text-xs text-muted-foreground">{msg}</p>
         ) : (
           <p className="text-center text-xs text-muted-foreground">
-            Am iPhone oft am besten: <strong>Teilen</strong> → Drucker / Fotos.
+            Beim Drucken <strong>Papier A4</strong> wählen — nicht die schmale
+            Etikettenrolle (sonst wird alles ~1×4&nbsp;cm). Am iPhone oft besser:{" "}
+            <strong>Teilen</strong>.
           </p>
         )}
         {previewUrl ? (
