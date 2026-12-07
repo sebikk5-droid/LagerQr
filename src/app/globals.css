@@ -140,11 +140,51 @@
     padding: 0 !important;
   }
 
-  /* Etikett page chrome off; actual strip print goes through iframe @ 40×10mm. */
+  /* Etikett page: print only the label card (same page — no iframe trap). */
   body:has([data-etikett-page]) header,
   body:has([data-etikett-page]) nav,
   body:has([data-etikett-page]) footer,
   body:has([data-etikett-page]) .print\:hidden {
     display: none !important;
+  }
+
+  body:has([data-etikett-page]) main {
+    max-width: none !important;
+    padding: 8mm !important;
+  }
+
+  body:has([data-etikett-page]) [data-etikett-page] {
+    max-width: none !important;
+    margin: 0 auto !important;
+  }
+
+  body:has([data-etikett-page]) .etikett-label {
+    max-width: 90mm !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+
+  body:has([data-etikett-page]) .etikett-qr svg {
+    width: 70mm !important;
+    height: 70mm !important;
+    max-width: 70mm !important;
+  }
+
+  body:has([data-etikett-page]) .etikett-code {
+    font-size: 42pt !important;
+    line-height: 0.95 !important;
+    margin-top: 5mm !important;
+  }
+
+  body:has([data-etikett-page]) .etikett-name {
+    font-size: 28pt !important;
+    line-height: 1.05 !important;
+    margin-top: 3mm !important;
+  }
+
+  body:has([data-etikett-page]) .etikett-shelf {
+    font-size: 18pt !important;
+    margin-top: 2mm !important;
   }
 }

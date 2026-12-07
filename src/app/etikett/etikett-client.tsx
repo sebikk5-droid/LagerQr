@@ -107,17 +107,13 @@ export default function EtikettClient() {
     setMsg(null);
     setBusy(true);
     try {
-      const svgMarkup = qrRef.current?.querySelector("svg")?.outerHTML;
-      const result = await printQrLabel({
-        code,
-        name,
-        shelfName,
-        svgMarkup,
-      });
+      // Same-page print only (no iframe/popup — iPhone/iPad could not go back).
+      const result = await printQrLabel({ code, name, shelfName });
       setMsg(
         result.ok
-          ? "Wenn kein Dialog erscheint: „Teilen“ nutzen."
-          : result.reason || "Drucken nicht möglich — „Teilen“ nutzen.",
+          ? "Druckdialog geschlossen? Du bleibst auf dieser Seite."
+          : result.reason ||
+              "Drucken nicht möglich — „Teilen“ oder „Als Bild öffnen“ nutzen.",
       );
     } finally {
       setBusy(false);
@@ -284,7 +280,8 @@ export default function EtikettClient() {
           <p className="text-center text-xs text-muted-foreground">{msg}</p>
         ) : (
           <p className="text-center text-xs text-muted-foreground">
-            Am iPhone oft am besten: <strong>Teilen</strong> → Drucker / Fotos.
+            iPhone/iPad: nach dem Druck bleibst du hier. Wenn der Dialog fehlt:{" "}
+            <strong>Teilen</strong> oder <strong>Als Bild öffnen</strong>.
           </p>
         )}
         {previewUrl ? (
