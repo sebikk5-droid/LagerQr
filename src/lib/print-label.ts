@@ -14,28 +14,61 @@ function escapeHtml(value: string): string {
     .replace(/"/g, "&quot;");
 }
 
-/** Force printable physical size — pixel width/height on SVG prints tiny. */
-function prepareSvgForPrint(svgMarkup: string): string {
-  let svg = svgMarkup.trim();
-  svg = svg.replace(/\s(width|height)="[^"]*"/gi, "");
-  svg = svg.replace(
-    /<svg\b/i,
-    '<svg width="70mm" height="70mm" style="width:70mm;height:70mm;max-width:70mm;max-height:70mm"',
-  );
-  if (!/\sxmlns=/.test(svg)) {
-    svg = svg.replace(/<svg\b/i, '<svg xmlns="http://www.w3.org/2000/svg"');
+async function svgMarkupToPngDataUrl(
+  svgMarkup: string,
+  pixelSize = 1200,
+): Promise<string | null> {
+  try {
+    let svg = svgMarkup.trim();
+    if (!svg) return null;
+    if (!/\sxmlns=/.test(svg)) {
+      svg = svg.replace(/<svg\b/i, '<svg xmlns="http://www.w3.org/2000/svg"');
+    }
+    // Normalize intrinsic size so rasterization is sharp.
+    svg = svg.replace(/\s(width|height)="[^"]*"/gi, "");
+    svg = svg.replace(
+      /<svg\b/i,
+      `<svg width="${pixelSize}" height="${pixelSize}"`,
+    );
+
+    const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const image = new Image();
+        image.onload = () => resolve(image);
+        image.onerror = () => reject(new Error("QR raster failed"));
+        image.src = url;
+      });
+      const canvas = document.createElement("canvas");
+      canvas.width = pixelSize;
+      canvas.height = pixelSize;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return null;
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, pixelSize, pixelSize);
+      ctx.drawImage(img, 0, 0, pixelSize, pixelSize);
+      return canvas.toDataURL("image/png");
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  } catch {
+    return null;
   }
-  return svg;
 }
 
-function buildLabelHtml(payload: LabelPayload): string {
+function buildLabelHtml(
+  payload: LabelPayload,
+  qrImageDataUrl: string | null,
+): string {
   const code = escapeHtml(payload.code.toUpperCase());
   const name = escapeHtml(payload.name);
   const shelf = payload.shelfName
     ? `<p class="shelf">${escapeHtml(payload.shelfName)}</p>`
     : "";
-  const qr = payload.svgMarkup?.trim()
-    ? prepareSvgForPrint(payload.svgMarkup)
+
+  const qr = qrImageDataUrl
+    ? `<img class="qr-img" src="${qrImageDataUrl}" alt="QR ${code}" width="700" height="700" />`
     : `<div class="fallback">QR: ${code}</div>`;
 
   return `<!DOCTYPE html>
@@ -45,30 +78,38 @@ function buildLabelHtml(payload: LabelPayload): string {
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Etikett ${code}</title>
   <style>
-    @page { margin: 10mm; size: auto; }
+    @page { margin: 12mm; size: A4; }
     * { box-sizing: border-box; }
     html, body {
       margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
       font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
       color: #0f172a;
       background: #fff;
     }
     body {
-      display: grid;
-      place-items: center;
-      min-height: 100vh;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding-top: 10mm;
     }
     .label {
-      width: 90mm;
+      width: 100mm;
       text-align: center;
-      padding: 6mm;
     }
-    .qr { display: flex; justify-content: center; margin-bottom: 5mm; }
-    .qr svg {
+    .qr {
+      display: flex;
+      justify-content: center;
+      margin: 0 0 6mm;
+    }
+    .qr-img {
       width: 70mm !important;
       height: 70mm !important;
       max-width: 70mm !important;
       max-height: 70mm !important;
+      image-rendering: pixelated;
     }
     .code {
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -81,7 +122,7 @@ function buildLabelHtml(payload: LabelPayload): string {
     }
     .name {
       font-size: 18pt;
-      font-weight: 650;
+      font-weight: 700;
       margin: 0;
       line-height: 1.2;
     }
@@ -111,32 +152,43 @@ function buildLabelHtml(payload: LabelPayload): string {
 }
 
 /**
- * Print a QR label without opening a new browser tab/window
- * (new windows are hard to leave on phones / PWA).
+ * Print a QR label at real label size (~70mm), without a new browser tab.
+ * Uses a full-page iframe (1×1px iframes print QR at ~1cm on phones).
  */
-export function printQrLabel(payload: LabelPayload): { ok: boolean; reason?: string } {
+export async function printQrLabel(
+  payload: LabelPayload,
+): Promise<{ ok: boolean; reason?: string }> {
   if (typeof window === "undefined") {
     return { ok: false, reason: "Kein Browser." };
   }
 
-  // On /etikett, still use a sized iframe so QR prints at ~70mm, not ~1cm.
-  const html = buildLabelHtml({
-    ...payload,
-    svgMarkup:
-      payload.svgMarkup ||
-      document.querySelector(".etikett-qr svg")?.outerHTML,
-  });
+  const svgMarkup =
+    payload.svgMarkup ||
+    document.querySelector(".etikett-qr svg")?.outerHTML ||
+    document.querySelector("[data-print-label] svg")?.outerHTML ||
+    "";
+
+  const png = svgMarkup ? await svgMarkupToPngDataUrl(svgMarkup, 1200) : null;
+  const html = buildLabelHtml(payload, png);
 
   try {
-    const existing = document.getElementById("lagerqr-print-frame");
-    existing?.remove();
+    document.getElementById("lagerqr-print-frame")?.remove();
 
     const iframe = document.createElement("iframe");
     iframe.id = "lagerqr-print-frame";
     iframe.setAttribute("title", "Etikett drucken");
-    iframe.setAttribute("aria-hidden", "true");
-    iframe.style.cssText =
-      "position:fixed;right:0;bottom:0;width:1px;height:1px;opacity:0;border:0;pointer-events:none;";
+    // Full viewport size is required — tiny iframes print content at ~1cm.
+    iframe.style.cssText = [
+      "position:fixed",
+      "inset:0",
+      "width:100vw",
+      "height:100vh",
+      "border:0",
+      "margin:0",
+      "padding:0",
+      "background:#fff",
+      "z-index:2147483647",
+    ].join(";");
     document.body.appendChild(iframe);
 
     const frameWindow = iframe.contentWindow;
@@ -151,22 +203,36 @@ export function printQrLabel(payload: LabelPayload): { ok: boolean; reason?: str
     frameDoc.close();
 
     const cleanup = () => {
-      window.setTimeout(() => iframe.remove(), 1500);
+      window.setTimeout(() => {
+        iframe.remove();
+      }, 800);
     };
 
-    const trigger = () => {
-      try {
-        frameWindow.focus();
-        frameWindow.print();
-      } catch {
-        // ignore
-      } finally {
-        cleanup();
+    await new Promise<void>((resolve) => {
+      const img = frameDoc.querySelector("img");
+      if (!img) {
+        window.setTimeout(resolve, 150);
+        return;
       }
-    };
+      if (img.complete) {
+        window.setTimeout(resolve, 50);
+        return;
+      }
+      img.onload = () => resolve();
+      img.onerror = () => resolve();
+      window.setTimeout(resolve, 800);
+    });
 
     frameWindow.addEventListener("afterprint", cleanup);
-    window.setTimeout(trigger, 250);
+    try {
+      frameWindow.focus();
+      frameWindow.print();
+    } catch {
+      cleanup();
+      return { ok: false, reason: "Drucken nicht möglich — „Teilen“ nutzen." };
+    }
+    // Safety cleanup if afterprint never fires (iOS).
+    window.setTimeout(cleanup, 60_000);
     return { ok: true };
   } catch {
     return {

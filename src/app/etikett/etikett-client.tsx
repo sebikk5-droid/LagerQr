@@ -82,21 +82,26 @@ export default function EtikettClient() {
     }
   }
 
-  function handlePrint() {
+  async function handlePrint() {
     setMsg(null);
-    // Print via sized label HTML (QR ~70mm) — raw window.print() was ~1cm.
-    const svgMarkup = qrRef.current?.querySelector("svg")?.outerHTML;
-    const result = printQrLabel({
-      code,
-      name,
-      shelfName,
-      svgMarkup,
-    });
-    setMsg(
-      result.ok
-        ? "Wenn kein Dialog erscheint: „Teilen“ nutzen."
-        : result.reason || "Drucken nicht möglich — „Teilen“ nutzen.",
-    );
+    setBusy(true);
+    try {
+      // Full-page print sheet with PNG @ ~70mm (tiny iframe printed ~1cm).
+      const svgMarkup = qrRef.current?.querySelector("svg")?.outerHTML;
+      const result = await printQrLabel({
+        code,
+        name,
+        shelfName,
+        svgMarkup,
+      });
+      setMsg(
+        result.ok
+          ? "Wenn kein Dialog erscheint: „Teilen“ nutzen."
+          : result.reason || "Drucken nicht möglich — „Teilen“ nutzen.",
+      );
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function handleShare() {
@@ -223,9 +228,14 @@ export default function EtikettClient() {
       </div>
 
       <div className="space-y-2 print:hidden">
-        <Button type="button" className="w-full" onClick={handlePrint}>
+        <Button
+          type="button"
+          className="w-full"
+          disabled={busy}
+          onClick={() => void handlePrint()}
+        >
           <Printer data-icon="inline-start" />
-          Jetzt drucken
+          {busy ? "Vorbereitung…" : "Jetzt drucken"}
         </Button>
         <Button
           type="button"
