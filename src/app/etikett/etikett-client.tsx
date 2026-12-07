@@ -9,10 +9,12 @@ import { buttonVariants } from "@/components/ui/button";
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
 import {
+  MARKLIFE_HEIGHT_PX,
+  MARKLIFE_WIDTH_PX,
   STRIP_HEIGHT_MM,
-  STRIP_QR_MM,
   STRIP_WIDTH_MM,
   printQrLabel,
+  renderMarklifeStripPng,
 } from "@/lib/print-label";
 
 export default function EtikettClient() {
@@ -30,120 +32,49 @@ export default function EtikettClient() {
 
   const title = useMemo(() => code || "Etikett", [code]);
 
-  /** High-DPI PNG of the 40×10mm strip (4×1cm) for share / save. */
-  async function makePngBlob(): Promise<Blob> {
+  function svgMarkup(): string {
     const svg = qrRef.current?.querySelector("svg");
     if (!svg) throw new Error("QR nicht gefunden.");
-
     if (!svg.getAttribute("xmlns")) {
       svg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
     }
-
-    const serializer = new XMLSerializer();
-    const svgText = serializer.serializeToString(svg);
-    const url = URL.createObjectURL(
-      new Blob([svgText], { type: "image/svg+xml;charset=utf-8" }),
-    );
-
-    try {
-      const img = new Image();
-      await new Promise<void>((resolve, reject) => {
-        img.onload = () => resolve();
-        img.onerror = () =>
-          reject(new Error("QR-Bild konnte nicht geladen werden."));
-        img.src = url;
-      });
-
-      // 40mm × 10mm at ~20 px/mm → 800 × 200
-      const pxPerMm = 20;
-      const w = Math.round(STRIP_WIDTH_MM * pxPerMm);
-      const h = Math.round(STRIP_HEIGHT_MM * pxPerMm);
-      const qrPx = Math.round(STRIP_QR_MM * pxPerMm);
-      const pad = Math.round(0.6 * pxPerMm);
-      const gap = Math.round(1 * pxPerMm);
-
-      const canvas = document.createElement("canvas");
-      canvas.width = w;
-      canvas.height = h;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) throw new Error("Canvas nicht verfügbar.");
-
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(0, 0, w, h);
-      ctx.drawImage(img, pad, (h - qrPx) / 2, qrPx, qrPx);
-
-      const textX = pad + qrPx + gap;
-      const textMax = w - textX - pad;
-      ctx.fillStyle = "#0f172a";
-      ctx.textAlign = "left";
-      ctx.textBaseline = "middle";
-
-      const fitText = (text: string, font: string, y: number) => {
-        ctx.font = font;
-        let out = text;
-        while (out.length > 1 && ctx.measureText(out).width > textMax) {
-          out = `${out.slice(0, -2)}…`;
-        }
-        ctx.fillText(out, textX, y);
-      };
-
-      fitText(code, `800 ${Math.round(h * 0.34)}px ui-monospace, Menlo, monospace`, h * 0.32);
-      fitText(name, `650 ${Math.round(h * 0.26)}px system-ui, sans-serif`, h * 0.62);
-      if (shelfName) {
-        ctx.fillStyle = "#475569";
-        fitText(
-          shelfName,
-          `500 ${Math.round(h * 0.2)}px system-ui, sans-serif`,
-          h * 0.84,
-        );
-      }
-
-      const pngUrl = canvas.toDataURL("image/png");
-      const res = await fetch(pngUrl);
-      return res.blob();
-    } finally {
-      URL.revokeObjectURL(url);
-    }
+    return svg.outerHTML;
   }
 
-  async function handlePrint() {
-    setMsg(null);
+  async function makeMarklifeBlob(): Promise<Blob> {
+    return renderMarklifeStripPng({
+      code,
+      name,
+      shelfName,
+      svgMarkup: svgMarkup(),
+    });
+  }
+
+  async function handleMarklifeShare() {
     setBusy(true);
+    setMsg(null);
     try {
-      // Full-page print sheet with PNG @ ~70mm (tiny iframe printed ~1cm).
-      const svgMarkup = qrRef.current?.querySelector("svg")?.outerHTML;
-      const result = await printQrLabel({
-        code,
-        name,
-        shelfName,
-        svgMarkup,
-      });
-      setMsg(
-        result.ok
-          ? "Wenn kein Dialog erscheint: „Teilen“ nutzen."
-          : result.reason || "Drucken nicht möglich — „Teilen“ nutzen.",
+      const blob = await makeMarklifeBlob();
+      const file = new File(
+        [blob],
+        `marklife-${code || "qr"}-40x12.png`,
+        { type: "image/png" },
       );
-    } finally {
-      setBusy(false);
-    }
-  }
 
-  async function handleShare() {
-    setBusy(true);
-    setMsg(null);
-    try {
-      const blob = await makePngBlob();
-      const file = new File([blob], `etikett-${code || "qr"}.png`, {
-        type: "image/png",
+      setPreviewUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return URL.createObjectURL(blob);
       });
 
       if (navigator.canShare?.({ files: [file] })) {
         await navigator.share({
           files: [file],
-          title: `Etikett ${code}`,
-          text: name,
+          title: `MarkLife ${code}`,
+          text: `${name} — 40×12 mm für MarkLife-App`,
         });
-        setMsg("Geteilt.");
+        setMsg(
+          "Geteilt — in der Liste „Marklife“ / „Bilder“ wählen, dann in der App Größe 40×12 mm.",
+        );
         return;
       }
 
@@ -151,30 +82,48 @@ export default function EtikettClient() {
         const url = URL.createObjectURL(blob);
         try {
           await navigator.share({
-            title: `Etikett ${code}`,
+            title: `MarkLife ${code}`,
             text: `${name} (${code})`,
             url,
           });
-          setMsg("Geteilt.");
+          setMsg("Geteilt — Bild in der MarkLife-App öffnen.");
         } finally {
           URL.revokeObjectURL(url);
         }
         return;
       }
 
-      // Fallback: show image in-page (no new window).
-      const url = URL.createObjectURL(blob);
-      setPreviewUrl((prev) => {
-        if (prev) URL.revokeObjectURL(prev);
-        return url;
-      });
-      setMsg("Bild unten — lange drücken → Sichern / Drucken.");
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = file.name;
+      a.click();
+      setMsg("PNG gespeichert — in MarkLife-App importieren (40×12 mm).");
     } catch (err) {
       if (err instanceof Error && err.name === "AbortError") {
         setMsg(null);
         return;
       }
-      setMsg(err instanceof Error ? err.message : "Teilen fehlgeschlagen.");
+      setMsg(err instanceof Error ? err.message : "Senden fehlgeschlagen.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handlePrint() {
+    setMsg(null);
+    setBusy(true);
+    try {
+      const result = await printQrLabel({
+        code,
+        name,
+        shelfName,
+        svgMarkup: svgMarkup(),
+      });
+      setMsg(
+        result.ok
+          ? "Falls leer: besser „An MarkLife senden“ (App)."
+          : result.reason || "Besser: „An MarkLife senden“.",
+      );
     } finally {
       setBusy(false);
     }
@@ -184,18 +133,19 @@ export default function EtikettClient() {
     setBusy(true);
     setMsg(null);
     try {
-      const blob = await makePngBlob();
+      const blob = await makeMarklifeBlob();
       const url = URL.createObjectURL(blob);
       setPreviewUrl((prev) => {
         if (prev) URL.revokeObjectURL(prev);
         return url;
       });
-      // Try download attribute (desktop); on iOS user long-presses the preview.
       const a = document.createElement("a");
       a.href = url;
-      a.download = `etikett-${code || "qr"}.png`;
+      a.download = `marklife-${code || "qr"}-40x12.png`;
       a.click();
-      setMsg("Bild unten — lange drücken → Sichern / Drucken.");
+      setMsg(
+        `PNG ${MARKLIFE_WIDTH_PX}×${MARKLIFE_HEIGHT_PX} px — in MarkLife öffnen, Größe 40×12 mm.`,
+      );
     } catch (err) {
       setMsg(err instanceof Error ? err.message : "Speichern fehlgeschlagen.");
     } finally {
@@ -229,35 +179,42 @@ export default function EtikettClient() {
         </button>
       </div>
 
-      {/* Hidden high-res QR source for print/share rasterization */}
-      <div ref={qrRef} className="etikett-qr pointer-events-none absolute -left-[9999px] opacity-0" aria-hidden>
+      <div
+        ref={qrRef}
+        className="etikett-qr pointer-events-none absolute -left-[9999px] opacity-0"
+        aria-hidden
+      >
         <QRCodeSVG
           value={code}
           size={512}
           level="M"
           includeMargin
           bgColor="#ffffff"
-          fgColor="#0f172a"
+          fgColor="#000000"
         />
       </div>
 
-      <div className="space-y-2 print:hidden">
+      <section className="space-y-2 print:hidden">
         <p className="text-xs font-medium text-muted-foreground">
-          Vorschau Etikettenstreifen {STRIP_WIDTH_MM}&nbsp;×&nbsp;{STRIP_HEIGHT_MM}&nbsp;mm
-          (4&nbsp;×&nbsp;1&nbsp;cm)
+          MarkLife-Streifen {STRIP_WIDTH_MM}&nbsp;×&nbsp;{STRIP_HEIGHT_MM}&nbsp;mm
+          (ca. 4&nbsp;×&nbsp;1,2&nbsp;cm)
         </p>
         <div
-          className="etikett-label flex items-center gap-2 rounded-lg border border-border bg-white px-2 py-1.5 text-slate-900 shadow-sm"
-          style={{ width: "100%", maxWidth: "20rem", aspectRatio: `${STRIP_WIDTH_MM} / ${STRIP_HEIGHT_MM}` }}
+          className="flex items-center gap-2 rounded-lg border border-border bg-white px-2 py-1.5 text-black shadow-sm"
+          style={{
+            width: "100%",
+            maxWidth: "20rem",
+            aspectRatio: `${STRIP_WIDTH_MM} / ${STRIP_HEIGHT_MM}`,
+          }}
         >
-          <div className="shrink-0" style={{ width: "21%", maxWidth: "2.6rem" }}>
+          <div className="shrink-0" style={{ width: "26%" }}>
             <QRCodeSVG
               value={code}
               size={96}
               level="M"
               includeMargin={false}
               bgColor="#ffffff"
-              fgColor="#0f172a"
+              fgColor="#000000"
               className="h-auto w-full"
             />
           </div>
@@ -265,35 +222,28 @@ export default function EtikettClient() {
             <p className="truncate font-mono text-sm font-bold tracking-wide">
               {title}
             </p>
-            <p className="truncate text-xs font-semibold text-slate-700">
-              {name}
-            </p>
+            <p className="truncate text-xs font-semibold">{name}</p>
             {shelfName ? (
-              <p className="truncate text-[10px] text-slate-500">{shelfName}</p>
+              <p className="truncate text-[10px] text-slate-600">{shelfName}</p>
             ) : null}
           </div>
         </div>
-      </div>
+        <p className="text-xs text-muted-foreground">
+          MarkLife druckt am besten über die <strong>Marklife-App</strong>{" "}
+          (Bluetooth). PNG ist schon {MARKLIFE_WIDTH_PX}×{MARKLIFE_HEIGHT_PX}
+          &nbsp;px (203&nbsp;dpi).
+        </p>
+      </section>
 
       <div className="space-y-2 print:hidden">
         <Button
           type="button"
           className="w-full"
           disabled={busy}
-          onClick={() => void handlePrint()}
-        >
-          <Printer data-icon="inline-start" />
-          {busy ? "Vorbereitung…" : "Streifen drucken (4×1 cm)"}
-        </Button>
-        <Button
-          type="button"
-          variant="secondary"
-          className="w-full"
-          disabled={busy}
-          onClick={() => void handleShare()}
+          onClick={() => void handleMarklifeShare()}
         >
           <Share2 data-icon="inline-start" />
-          Teilen (AirDrop / Drucker)
+          {busy ? "Vorbereitung…" : "An MarkLife senden"}
         </Button>
         <Button
           type="button"
@@ -303,23 +253,36 @@ export default function EtikettClient() {
           onClick={() => void handleSave()}
         >
           <Download data-icon="inline-start" />
-          Als Bild öffnen
+          MarkLife-PNG speichern
+        </Button>
+        <Button
+          type="button"
+          variant="secondary"
+          className="w-full"
+          disabled={busy}
+          onClick={() => void handlePrint()}
+        >
+          <Printer data-icon="inline-start" />
+          System-Druck (Fallback)
         </Button>
         {msg ? (
           <p className="text-center text-xs text-muted-foreground">{msg}</p>
         ) : (
-          <p className="text-center text-xs text-muted-foreground">
-            Format: <strong>40×10&nbsp;mm</strong> — im Druckdialog die
-            Etikettenrolle / 4×1&nbsp;cm wählen.
-          </p>
+          <ol className="list-decimal space-y-1 pl-4 text-left text-xs text-muted-foreground">
+            <li>„An MarkLife senden“ tippen</li>
+            <li>App <strong>Marklife</strong> wählen</li>
+            <li>Etikettengröße <strong>40×12 mm</strong> einstellen</li>
+            <li>Drucken</li>
+          </ol>
         )}
         {previewUrl ? (
           <div className="overflow-hidden rounded-2xl border border-border bg-white p-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={previewUrl}
-              alt={`Etikett ${code}`}
-              className="mx-auto h-auto w-full max-w-[320px]"
+              alt={`MarkLife ${code}`}
+              className="mx-auto h-auto w-full max-w-[320px] border border-dashed border-slate-300"
+              style={{ imageRendering: "pixelated" }}
             />
           </div>
         ) : null}

@@ -6,11 +6,20 @@ type LabelPayload = {
   svgMarkup?: string;
 };
 
-/** Physical label strip: 4cm wide × 1cm tall. */
+/**
+ * MarkLife common gap label (P15 etc.): 40×12mm.
+ * At 203 DPI ≈ 8 px/mm → 320×96 px bitmap.
+ */
 export const STRIP_WIDTH_MM = 40;
-export const STRIP_HEIGHT_MM = 10;
-/** QR fills most of the strip height, with a small margin. */
-export const STRIP_QR_MM = 8.5;
+export const STRIP_HEIGHT_MM = 12;
+export const STRIP_QR_MM = 10;
+export const MARKLIFE_DPI = 203;
+export const MARKLIFE_PX_PER_MM = MARKLIFE_DPI / 25.4; // ~8
+export const MARKLIFE_WIDTH_PX = Math.round(STRIP_WIDTH_MM * MARKLIFE_PX_PER_MM); // ~320
+export const MARKLIFE_HEIGHT_PX = Math.round(
+  STRIP_HEIGHT_MM * MARKLIFE_PX_PER_MM,
+); // ~96
+export const MARKLIFE_QR_PX = Math.round(STRIP_QR_MM * MARKLIFE_PX_PER_MM); // ~80
 
 function escapeHtml(value: string): string {
   return value
@@ -20,51 +29,128 @@ function escapeHtml(value: string): string {
     .replace(/"/g, "&quot;");
 }
 
-async function svgMarkupToPngDataUrl(
-  svgMarkup: string,
-  pixelSize = 512,
-): Promise<string | null> {
-  try {
-    let svg = svgMarkup.trim();
-    if (!svg) return null;
-    if (!/\sxmlns=/.test(svg)) {
-      svg = svg.replace(/<svg\b/i, '<svg xmlns="http://www.w3.org/2000/svg"');
-    }
-    svg = svg.replace(/\s(width|height)="[^"]*"/gi, "");
-    svg = svg.replace(
-      /<svg\b/i,
-      `<svg width="${pixelSize}" height="${pixelSize}"`,
-    );
+async function loadSvgAsImage(svgMarkup: string): Promise<HTMLImageElement> {
+  let svg = svgMarkup.trim();
+  if (!/\sxmlns=/.test(svg)) {
+    svg = svg.replace(/<svg\b/i, '<svg xmlns="http://www.w3.org/2000/svg"');
+  }
+  svg = svg.replace(/\s(width|height)="[^"]*"/gi, "");
+  const size = 512;
+  svg = svg.replace(/<svg\b/i, `<svg width="${size}" height="${size}"`);
 
-    const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    try {
-      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-        const image = new Image();
-        image.onload = () => resolve(image);
-        image.onerror = () => reject(new Error("QR raster failed"));
-        image.src = url;
-      });
-      const canvas = document.createElement("canvas");
-      canvas.width = pixelSize;
-      canvas.height = pixelSize;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return null;
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(0, 0, pixelSize, pixelSize);
-      ctx.drawImage(img, 0, 0, pixelSize, pixelSize);
-      return canvas.toDataURL("image/png");
-    } finally {
-      URL.revokeObjectURL(url);
-    }
-  } catch {
-    return null;
+  const url = URL.createObjectURL(
+    new Blob([svg], { type: "image/svg+xml;charset=utf-8" }),
+  );
+  try {
+    return await new Promise<HTMLImageElement>((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error("QR raster failed"));
+      image.src = url;
+    });
+  } finally {
+    // Revoke after decode — Image keeps decoded pixels.
+    window.setTimeout(() => URL.revokeObjectURL(url), 0);
   }
 }
 
+function fitText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  font: string,
+  x: number,
+  y: number,
+  maxWidth: number,
+) {
+  ctx.font = font;
+  let out = text;
+  while (out.length > 1 && ctx.measureText(out).width > maxWidth) {
+    out = `${out.slice(0, -2)}…`;
+  }
+  ctx.fillText(out, x, y);
+}
+
 /**
- * Compact strip label 40×10mm (4×1cm): QR left, text right.
+ * Build a MarkLife-ready 40×12mm label bitmap (~320×96 px, hard B/W).
  */
+export async function renderMarklifeStripPng(payload: {
+  code: string;
+  name: string;
+  shelfName?: string;
+  svgMarkup: string;
+}): Promise<Blob> {
+  const img = await loadSvgAsImage(payload.svgMarkup);
+  const w = MARKLIFE_WIDTH_PX;
+  const h = MARKLIFE_HEIGHT_PX;
+  const qr = MARKLIFE_QR_PX;
+  const pad = 4;
+  const gap = 6;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Canvas nicht verfügbar.");
+
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, w, h);
+
+  // QR left, vertically centered
+  const qrY = Math.round((h - qr) / 2);
+  ctx.drawImage(img, pad, qrY, qr, qr);
+
+  const textX = pad + qr + gap;
+  const textMax = w - textX - pad;
+  ctx.fillStyle = "#000000";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+
+  const code = payload.code.toUpperCase();
+  fitText(
+    ctx,
+    code,
+    `800 ${Math.round(h * 0.36)}px ui-monospace, Menlo, monospace`,
+    textX,
+    h * 0.3,
+    textMax,
+  );
+  fitText(
+    ctx,
+    payload.name,
+    `700 ${Math.round(h * 0.26)}px system-ui, sans-serif`,
+    textX,
+    h * (payload.shelfName ? 0.58 : 0.68),
+    textMax,
+  );
+  if (payload.shelfName) {
+    fitText(
+      ctx,
+      payload.shelfName,
+      `500 ${Math.round(h * 0.2)}px system-ui, sans-serif`,
+      textX,
+      h * 0.82,
+      textMax,
+    );
+  }
+
+  // Threshold to hard black/white — better for MarkLife thermal heads.
+  const imageData = ctx.getImageData(0, 0, w, h);
+  const data = imageData.data;
+  for (let i = 0; i < data.length; i += 4) {
+    const lum = 0.299 * data[i]! + 0.587 * data[i + 1]! + 0.114 * data[i + 2]!;
+    const v = lum < 180 ? 0 : 255;
+    data[i] = v;
+    data[i + 1] = v;
+    data[i + 2] = v;
+    data[i + 3] = 255;
+  }
+  ctx.putImageData(imageData, 0, 0);
+
+  const pngUrl = canvas.toDataURL("image/png");
+  const res = await fetch(pngUrl);
+  return res.blob();
+}
+
 function buildStripLabelHtml(
   payload: LabelPayload,
   qrImageDataUrl: string | null,
@@ -83,8 +169,7 @@ function buildStripLabelHtml(
 <html lang="de">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Etikett ${code}</title>
+  <title>MarkLife ${code}</title>
   <style>
     @page {
       size: ${STRIP_WIDTH_MM}mm ${STRIP_HEIGHT_MM}mm;
@@ -97,91 +182,44 @@ function buildStripLabelHtml(
       overflow: hidden;
       background: #fff;
       color: #000;
-      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+      font-family: system-ui, sans-serif;
     }
     .strip {
       width: ${STRIP_WIDTH_MM}mm;
       height: ${STRIP_HEIGHT_MM}mm;
       display: flex;
-      flex-direction: row;
       align-items: center;
-      gap: 1mm;
-      padding: 0.6mm 0.8mm;
+      gap: 1.2mm;
+      padding: 0.8mm 1mm;
     }
-    .qr {
-      flex: 0 0 ${STRIP_QR_MM}mm;
-      width: ${STRIP_QR_MM}mm;
-      height: ${STRIP_QR_MM}mm;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
+    .qr { flex: 0 0 ${STRIP_QR_MM}mm; width: ${STRIP_QR_MM}mm; height: ${STRIP_QR_MM}mm; }
     .qr-img {
       width: ${STRIP_QR_MM}mm !important;
       height: ${STRIP_QR_MM}mm !important;
-      max-width: ${STRIP_QR_MM}mm !important;
-      max-height: ${STRIP_QR_MM}mm !important;
       display: block;
       image-rendering: pixelated;
     }
-    .text {
-      flex: 1 1 auto;
-      min-width: 0;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      gap: 0.2mm;
-      overflow: hidden;
-      line-height: 1.05;
-    }
+    .text { flex: 1; min-width: 0; overflow: hidden; line-height: 1.05; }
     .code {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 5.2pt;
+      font-family: ui-monospace, monospace;
+      font-size: 5.5pt;
       font-weight: 800;
-      letter-spacing: 0.02em;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
     .name {
-      font-size: 4pt;
-      font-weight: 600;
+      font-size: 4.2pt;
+      font-weight: 650;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
     .shelf {
-      font-size: 3.2pt;
-      color: #333;
+      font-size: 3.4pt;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-    }
-    .fallback {
-      font-size: 4pt;
-      border: 0.2mm solid #999;
-      width: 100%;
-      height: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-    @media screen {
-      html, body {
-        width: 100%;
-        height: 100%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        background: #e2e8f0;
-      }
-      .strip {
-        background: #fff;
-        box-shadow: 0 2px 12px rgb(0 0 0 / 15%);
-        /* Preview scale so the 1×4cm strip is visible on screen */
-        transform: scale(4);
-        transform-origin: center center;
-      }
     }
   </style>
 </head>
@@ -198,10 +236,7 @@ function buildStripLabelHtml(
 </html>`;
 }
 
-/**
- * Print a 40×10mm (4×1cm) strip label. Full-page iframe sized to the strip
- * so phones/label printers do not scale an A4 sheet down.
- */
+/** System print fallback (MarkLife usually needs its own app + PNG). */
 export async function printQrLabel(
   payload: LabelPayload,
 ): Promise<{ ok: boolean; reason?: string }> {
@@ -215,16 +250,33 @@ export async function printQrLabel(
     document.querySelector("[data-print-label] svg")?.outerHTML ||
     "";
 
-  const png = svgMarkup ? await svgMarkupToPngDataUrl(svgMarkup, 512) : null;
-  const html = buildStripLabelHtml(payload, png);
+  let pngDataUrl: string | null = null;
+  if (svgMarkup) {
+    try {
+      const blob = await renderMarklifeStripPng({
+        code: payload.code,
+        name: payload.name,
+        shelfName: payload.shelfName,
+        svgMarkup,
+      });
+      pngDataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(new Error("read failed"));
+        reader.readAsDataURL(blob);
+      });
+    } catch {
+      pngDataUrl = null;
+    }
+  }
+
+  const html = buildStripLabelHtml(payload, pngDataUrl);
 
   try {
     document.getElementById("lagerqr-print-frame")?.remove();
-
     const iframe = document.createElement("iframe");
     iframe.id = "lagerqr-print-frame";
-    iframe.setAttribute("title", "Etikett drucken");
-    // Size the frame to the strip aspect so print engines keep 40×10mm.
+    iframe.setAttribute("title", "MarkLife Etikett");
     iframe.style.cssText = [
       "position:fixed",
       "left:0",
@@ -232,11 +284,8 @@ export async function printQrLabel(
       `width:${STRIP_WIDTH_MM}mm`,
       `height:${STRIP_HEIGHT_MM}mm`,
       "border:0",
-      "margin:0",
-      "padding:0",
       "background:#fff",
       "z-index:2147483647",
-      "overflow:hidden",
     ].join(";");
     document.body.appendChild(iframe);
 
@@ -257,12 +306,8 @@ export async function printQrLabel(
 
     await new Promise<void>((resolve) => {
       const img = frameDoc.querySelector("img");
-      if (!img) {
-        window.setTimeout(resolve, 120);
-        return;
-      }
-      if (img.complete) {
-        window.setTimeout(resolve, 60);
+      if (!img || img.complete) {
+        window.setTimeout(resolve, 80);
         return;
       }
       img.onload = () => resolve();
@@ -276,14 +321,17 @@ export async function printQrLabel(
       frameWindow.print();
     } catch {
       cleanup();
-      return { ok: false, reason: "Drucken nicht möglich — „Teilen“ nutzen." };
+      return {
+        ok: false,
+        reason: "Besser: „An MarkLife senden“ (App).",
+      };
     }
     window.setTimeout(cleanup, 60_000);
     return { ok: true };
   } catch {
     return {
       ok: false,
-      reason: "Drucken nicht möglich — „Teilen“ nutzen.",
+      reason: "Besser: „An MarkLife senden“ (App).",
     };
   }
 }
