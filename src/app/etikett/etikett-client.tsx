@@ -4,7 +4,14 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
-import { ArrowLeft, Download, Printer, Share2 } from "lucide-react";
+import {
+  ArrowLeft,
+  Download,
+  ExternalLink,
+  ImageIcon,
+  Printer,
+  Share2,
+} from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
@@ -16,6 +23,10 @@ import {
   printQrLabel,
   renderMarklifeStripPng,
 } from "@/lib/print-label";
+
+/** Official app for Pristar P15 (same OEM stack as Marklife). */
+const MARKLIFE_APP_STORE =
+  "https://apps.apple.com/app/marklife/id1540535142";
 
 export default function EtikettClient() {
   const search = useSearchParams();
@@ -41,7 +52,7 @@ export default function EtikettClient() {
     return svg.outerHTML;
   }
 
-  async function makeMarklifeBlob(): Promise<Blob> {
+  async function makeLabelBlob(): Promise<Blob> {
     return renderMarklifeStripPng({
       code,
       name,
@@ -50,30 +61,89 @@ export default function EtikettClient() {
     });
   }
 
-  async function handleMarklifeShare() {
+  async function preparePreview(): Promise<string> {
+    const blob = await makeLabelBlob();
+    const url = URL.createObjectURL(blob);
+    setPreviewUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return url;
+    });
+    return url;
+  }
+
+  /** Step 1 for Pristar P15: get PNG into Photos (Marklife is rarely in Share sheet). */
+  async function handleSaveToPhotos() {
     setBusy(true);
     setMsg(null);
     try {
-      const blob = await makeMarklifeBlob();
-      const file = new File(
-        [blob],
-        `marklife-${code || "qr"}-40x12.png`,
-        { type: "image/png" },
-      );
+      const blob = await makeLabelBlob();
+      const file = new File([blob], `pristar-p15-${code || "qr"}-40x12.png`, {
+        type: "image/png",
+      });
+      const url = URL.createObjectURL(blob);
+      setPreviewUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return url;
+      });
 
+      // iOS share sheet usually offers „Bilder speichern“ even without Marklife.
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({
+          files: [file],
+          title: `P15 ${code}`,
+        });
+        setMsg(
+          "Im Teilen-Menü „Bilder speichern“ / „Fotos“ tippen. Danach App Marklife öffnen.",
+        );
+        return;
+      }
+
+      setMsg(
+        "Bild unten lange drücken → „Bild sichern“. Dann Marklife öffnen und Bild einfügen.",
+      );
+    } catch (err) {
+      if (err instanceof Error && err.name === "AbortError") {
+        setMsg(null);
+        return;
+      }
+      setMsg(err instanceof Error ? err.message : "Speichern fehlgeschlagen.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleShowImage() {
+    setBusy(true);
+    setMsg(null);
+    try {
+      await preparePreview();
+      setMsg(
+        "Bild unten lange drücken → „Bild sichern“. Danach Marklife → Bild aus Fotos.",
+      );
+    } catch (err) {
+      setMsg(err instanceof Error ? err.message : "Bild fehlgeschlagen.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleShareGeneric() {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const blob = await makeLabelBlob();
+      const file = new File([blob], `pristar-p15-${code || "qr"}.png`, {
+        type: "image/png",
+      });
       setPreviewUrl((prev) => {
         if (prev) URL.revokeObjectURL(prev);
         return URL.createObjectURL(blob);
       });
 
       if (navigator.canShare?.({ files: [file] })) {
-        await navigator.share({
-          files: [file],
-          title: `MarkLife ${code}`,
-          text: `${name} — 40×12 mm für MarkLife-App`,
-        });
+        await navigator.share({ files: [file], title: `P15 ${code}` });
         setMsg(
-          "Geteilt — in der Liste „Marklife“ / „Bilder“ wählen, dann in der App Größe 40×12 mm.",
+          "Marklife steht oft nicht in der Liste — „Bilder speichern“ wählen.",
         );
         return;
       }
@@ -81,29 +151,20 @@ export default function EtikettClient() {
       if (navigator.share) {
         const url = URL.createObjectURL(blob);
         try {
-          await navigator.share({
-            title: `MarkLife ${code}`,
-            text: `${name} (${code})`,
-            url,
-          });
-          setMsg("Geteilt — Bild in der MarkLife-App öffnen.");
+          await navigator.share({ title: `P15 ${code}`, url });
         } finally {
           URL.revokeObjectURL(url);
         }
         return;
       }
 
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = file.name;
-      a.click();
-      setMsg("PNG gespeichert — in MarkLife-App importieren (40×12 mm).");
+      setMsg("Teilen nicht verfügbar — Bild anzeigen und lange drücken.");
     } catch (err) {
       if (err instanceof Error && err.name === "AbortError") {
         setMsg(null);
         return;
       }
-      setMsg(err instanceof Error ? err.message : "Senden fehlgeschlagen.");
+      setMsg(err instanceof Error ? err.message : "Teilen fehlgeschlagen.");
     } finally {
       setBusy(false);
     }
@@ -121,33 +182,9 @@ export default function EtikettClient() {
       });
       setMsg(
         result.ok
-          ? "Falls leer: besser „An MarkLife senden“ (App)."
-          : result.reason || "Besser: „An MarkLife senden“.",
+          ? "Pristar P15 braucht meist die Marklife-App — Bild in Fotos speichern."
+          : "Für Pristar P15: Bild in Fotos speichern, dann Marklife.",
       );
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function handleSave() {
-    setBusy(true);
-    setMsg(null);
-    try {
-      const blob = await makeMarklifeBlob();
-      const url = URL.createObjectURL(blob);
-      setPreviewUrl((prev) => {
-        if (prev) URL.revokeObjectURL(prev);
-        return url;
-      });
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `marklife-${code || "qr"}-40x12.png`;
-      a.click();
-      setMsg(
-        `PNG ${MARKLIFE_WIDTH_PX}×${MARKLIFE_HEIGHT_PX} px — in MarkLife öffnen, Größe 40×12 mm.`,
-      );
-    } catch (err) {
-      setMsg(err instanceof Error ? err.message : "Speichern fehlgeschlagen.");
     } finally {
       setBusy(false);
     }
@@ -196,8 +233,8 @@ export default function EtikettClient() {
 
       <section className="space-y-2 print:hidden">
         <p className="text-xs font-medium text-muted-foreground">
-          MarkLife-Streifen {STRIP_WIDTH_MM}&nbsp;×&nbsp;{STRIP_HEIGHT_MM}&nbsp;mm
-          (ca. 4&nbsp;×&nbsp;1,2&nbsp;cm)
+          Pristar P15 · Streifen {STRIP_WIDTH_MM}&nbsp;×&nbsp;{STRIP_HEIGHT_MM}
+          &nbsp;mm · PNG {MARKLIFE_WIDTH_PX}×{MARKLIFE_HEIGHT_PX}px
         </p>
         <div
           className="flex items-center gap-2 rounded-lg border border-border bg-white px-2 py-1.5 text-black shadow-sm"
@@ -228,10 +265,10 @@ export default function EtikettClient() {
             ) : null}
           </div>
         </div>
-        <p className="text-xs text-muted-foreground">
-          MarkLife druckt am besten über die <strong>Marklife-App</strong>{" "}
-          (Bluetooth). PNG ist schon {MARKLIFE_WIDTH_PX}×{MARKLIFE_HEIGHT_PX}
-          &nbsp;px (203&nbsp;dpi).
+        <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+          Pristar P15 nutzt die App <strong>Marklife</strong> (nicht
+          „Pristar“). Marklife erscheint oft <strong>nicht</strong> im
+          Teilen-Menü — Bild zuerst in <strong>Fotos</strong> speichern.
         </p>
       </section>
 
@@ -240,47 +277,80 @@ export default function EtikettClient() {
           type="button"
           className="w-full"
           disabled={busy}
-          onClick={() => void handleMarklifeShare()}
-        >
-          <Share2 data-icon="inline-start" />
-          {busy ? "Vorbereitung…" : "An MarkLife senden"}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          className="w-full"
-          disabled={busy}
-          onClick={() => void handleSave()}
+          onClick={() => void handleSaveToPhotos()}
         >
           <Download data-icon="inline-start" />
-          MarkLife-PNG speichern
+          {busy ? "Vorbereitung…" : "1. In Fotos speichern"}
         </Button>
         <Button
           type="button"
           variant="secondary"
           className="w-full"
           disabled={busy}
+          onClick={() => void handleShowImage()}
+        >
+          <ImageIcon data-icon="inline-start" />
+          Bild zeigen (lange drücken)
+        </Button>
+        <a
+          href={MARKLIFE_APP_STORE}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={cn(buttonVariants({ variant: "outline" }), "w-full")}
+        >
+          <ExternalLink data-icon="inline-start" />
+          Marklife App öffnen / laden
+        </a>
+        <Button
+          type="button"
+          variant="outline"
+          className="w-full"
+          disabled={busy}
+          onClick={() => void handleShareGeneric()}
+        >
+          <Share2 data-icon="inline-start" />
+          Teilen…
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          className="w-full"
+          disabled={busy}
           onClick={() => void handlePrint()}
         >
           <Printer data-icon="inline-start" />
-          System-Druck (Fallback)
+          System-Druck (meist ungeeignet)
         </Button>
+
         {msg ? (
           <p className="text-center text-xs text-muted-foreground">{msg}</p>
         ) : (
-          <ol className="list-decimal space-y-1 pl-4 text-left text-xs text-muted-foreground">
-            <li>„An MarkLife senden“ tippen</li>
-            <li>App <strong>Marklife</strong> wählen</li>
-            <li>Etikettengröße <strong>40×12 mm</strong> einstellen</li>
-            <li>Drucken</li>
+          <ol className="list-decimal space-y-1.5 pl-4 text-left text-xs text-muted-foreground">
+            <li>
+              <strong>In Fotos speichern</strong> → im Menü „Bilder speichern“
+            </li>
+            <li>
+              App <strong>Marklife</strong> öffnen (für Pristar P15)
+            </li>
+            <li>
+              Drucker in der App verbinden (nicht in iPhone-Bluetooth-Einstellungen)
+            </li>
+            <li>
+              Neues Etikett · Größe <strong>40×12 mm</strong> · Element{" "}
+              <strong>Bild</strong> · Foto aus der Mediathek wählen · Drucken
+            </li>
           </ol>
         )}
+
         {previewUrl ? (
-          <div className="overflow-hidden rounded-2xl border border-border bg-white p-3">
+          <div className="space-y-2 overflow-hidden rounded-2xl border border-border bg-white p-3">
+            <p className="text-center text-[11px] text-muted-foreground">
+              Lange auf das Bild drücken → „Bild sichern“
+            </p>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={previewUrl}
-              alt={`MarkLife ${code}`}
+              alt={`Pristar P15 ${code}`}
               className="mx-auto h-auto w-full max-w-[320px] border border-dashed border-slate-300"
               style={{ imageRendering: "pixelated" }}
             />
