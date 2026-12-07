@@ -16,7 +16,7 @@ function escapeHtml(value: string): string {
 
 async function svgMarkupToPngDataUrl(
   svgMarkup: string,
-  pixelSize = 1200,
+  pixelSize = 1600,
 ): Promise<string | null> {
   try {
     let svg = svgMarkup.trim();
@@ -68,7 +68,7 @@ function buildLabelHtml(
     : "";
 
   const qr = qrImageDataUrl
-    ? `<img class="qr-img" src="${qrImageDataUrl}" alt="QR ${code}" width="700" height="700" />`
+    ? `<img class="qr-img" src="${qrImageDataUrl}" alt="QR ${code}" width="1600" height="1600" />`
     : `<div class="fallback">QR: ${code}</div>`;
 
   return `<!DOCTYPE html>
@@ -105,29 +105,29 @@ function buildLabelHtml(
       margin: 0 0 6mm;
     }
     .qr-img {
-      width: 70mm !important;
-      height: 70mm !important;
-      max-width: 70mm !important;
-      max-height: 70mm !important;
-      image-rendering: pixelated;
+      width: 75mm !important;
+      height: 75mm !important;
+      max-width: 75mm !important;
+      max-height: 75mm !important;
+      image-rendering: crisp-edges;
     }
     .code {
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 36pt;
+      font-size: 42pt;
       font-weight: 800;
       letter-spacing: 0.04em;
-      margin: 0 0 4mm;
+      margin: 0 0 5mm;
       word-break: break-all;
       line-height: 1.15;
     }
     .name {
-      font-size: 24pt;
+      font-size: 28pt;
       font-weight: 700;
       margin: 0;
       line-height: 1.2;
     }
     .shelf {
-      font-size: 16pt;
+      font-size: 18pt;
       color: #475569;
       margin: 4mm 0 0;
       font-weight: 600;
@@ -168,7 +168,7 @@ export async function printQrLabel(
     document.querySelector("[data-print-label] svg")?.outerHTML ||
     "";
 
-  const png = svgMarkup ? await svgMarkupToPngDataUrl(svgMarkup, 1200) : null;
+  const png = svgMarkup ? await svgMarkupToPngDataUrl(svgMarkup, 1600) : null;
   const html = buildLabelHtml(payload, png);
 
   try {

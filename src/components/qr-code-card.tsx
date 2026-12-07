@@ -17,7 +17,7 @@ export function QrCodeCard({
   code,
   name,
   shelfName,
-  size = 180,
+  size = 220,
   showPrint = true,
 }: Props) {
   const value = code.toUpperCase();
@@ -42,17 +42,17 @@ export function QrCodeCard({
       <QRCodeSVG
         value={value}
         size={size}
-        level="M"
+        level="H"
         includeMargin
         className="rounded-md"
       />
-      <div className="space-y-1.5">
-        <p className="font-mono text-3xl font-extrabold tracking-wide sm:text-4xl">
+      <div className="space-y-2">
+        <p className="font-mono text-4xl font-extrabold tracking-wide sm:text-5xl">
           {value}
         </p>
-        <p className="text-xl font-semibold text-slate-700 sm:text-2xl">{name}</p>
+        <p className="text-2xl font-bold text-slate-700 sm:text-3xl">{name}</p>
         {shelfName ? (
-          <p className="text-lg text-slate-500">{shelfName}</p>
+          <p className="text-xl text-slate-500">{shelfName}</p>
         ) : null}
       </div>
       {showPrint ? (

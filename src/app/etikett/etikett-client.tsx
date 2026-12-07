@@ -29,13 +29,19 @@ export default function EtikettClient() {
     const svg = qrRef.current?.querySelector("svg");
     if (!svg) throw new Error("QR nicht gefunden.");
 
-    // Ensure xmlns so browsers can rasterize the SVG.
     if (!svg.getAttribute("xmlns")) {
       svg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
     }
 
-    const serializer = new XMLSerializer();
-    const svgText = serializer.serializeToString(svg);
+    // Upscale SVG to high-res before rasterizing (sharper share/print PNG).
+    const pixelSize = 1600;
+    let svgText = new XMLSerializer().serializeToString(svg);
+    svgText = svgText.replace(/\s(width|height)="[^"]*"/gi, "");
+    svgText = svgText.replace(
+      /<svg\b/i,
+      `<svg width="${pixelSize}" height="${pixelSize}"`,
+    );
+
     const url = URL.createObjectURL(
       new Blob([svgText], { type: "image/svg+xml;charset=utf-8" }),
     );
@@ -49,29 +55,30 @@ export default function EtikettClient() {
         img.src = url;
       });
 
-      const pad = 56;
-      const qrSize = Math.max(img.width || 480, 480);
-      const textBlock = shelfName ? 190 : 160;
+      const pad = 72;
+      const qrSize = pixelSize;
+      const textBlock = shelfName ? 260 : 220;
       const canvas = document.createElement("canvas");
       canvas.width = qrSize + pad * 2;
       canvas.height = qrSize + pad * 2 + textBlock;
       const ctx = canvas.getContext("2d");
       if (!ctx) throw new Error("Canvas nicht verfügbar.");
 
+      ctx.imageSmoothingEnabled = false;
       ctx.fillStyle = "#ffffff";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(img, pad, pad, qrSize, qrSize);
 
       ctx.fillStyle = "#0f172a";
       ctx.textAlign = "center";
-      ctx.font = "800 56px ui-monospace, Menlo, monospace";
-      ctx.fillText(code, canvas.width / 2, pad + qrSize + 58);
-      ctx.font = "700 40px system-ui, -apple-system, sans-serif";
-      ctx.fillText(name, canvas.width / 2, pad + qrSize + 110);
+      ctx.font = "800 72px ui-monospace, Menlo, monospace";
+      ctx.fillText(code, canvas.width / 2, pad + qrSize + 74);
+      ctx.font = "700 52px system-ui, -apple-system, sans-serif";
+      ctx.fillText(name, canvas.width / 2, pad + qrSize + 140);
       if (shelfName) {
         ctx.fillStyle = "#64748b";
-        ctx.font = "600 28px system-ui, -apple-system, sans-serif";
-        ctx.fillText(shelfName, canvas.width / 2, pad + qrSize + 148);
+        ctx.font = "600 36px system-ui, -apple-system, sans-serif";
+        ctx.fillText(shelfName, canvas.width / 2, pad + qrSize + 192);
       }
 
       const pngUrl = canvas.toDataURL("image/png");
@@ -208,21 +215,21 @@ export default function EtikettClient() {
         <div ref={qrRef} className="etikett-qr flex justify-center">
           <QRCodeSVG
             value={code}
-            size={280}
-            level="M"
+            size={360}
+            level="H"
             includeMargin
             bgColor="#ffffff"
             fgColor="#0f172a"
           />
         </div>
-        <p className="etikett-code mt-5 font-mono text-4xl font-extrabold tracking-wide sm:text-5xl">
+        <p className="etikett-code mt-6 font-mono text-5xl font-extrabold tracking-wide sm:text-6xl">
           {title}
         </p>
-        <p className="etikett-name mt-3 text-2xl font-bold text-slate-700 sm:text-3xl">
+        <p className="etikett-name mt-3 text-3xl font-bold text-slate-700 sm:text-4xl">
           {name}
         </p>
         {shelfName ? (
-          <p className="etikett-shelf mt-2 text-xl text-slate-500">{shelfName}</p>
+          <p className="etikett-shelf mt-2 text-2xl text-slate-500">{shelfName}</p>
         ) : null}
       </div>
 
