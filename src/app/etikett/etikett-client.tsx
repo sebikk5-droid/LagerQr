@@ -57,7 +57,8 @@ export default function EtikettClient() {
 
       const pad = 72;
       const qrSize = pixelSize;
-      const textBlock = shelfName ? 260 : 220;
+      // Caption almost as tall as the QR block.
+      const textBlock = Math.round(qrSize * (shelfName ? 0.95 : 0.78));
       const canvas = document.createElement("canvas");
       canvas.width = qrSize + pad * 2;
       canvas.height = qrSize + pad * 2 + textBlock;
@@ -69,16 +70,29 @@ export default function EtikettClient() {
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(img, pad, pad, qrSize, qrSize);
 
+      const maxTextWidth = canvas.width - pad * 2;
+      const fitCentered = (text: string, weight: number, targetPx: number, y: number) => {
+        let size = targetPx;
+        ctx.font = `${weight} ${size}px ui-monospace, Menlo, system-ui, sans-serif`;
+        while (size > 24 && ctx.measureText(text).width > maxTextWidth) {
+          size -= 4;
+          ctx.font = `${weight} ${size}px ui-monospace, Menlo, system-ui, sans-serif`;
+        }
+        ctx.fillText(text, canvas.width / 2, y);
+      };
+
       ctx.fillStyle = "#0f172a";
       ctx.textAlign = "center";
-      ctx.font = "800 72px ui-monospace, Menlo, monospace";
-      ctx.fillText(code, canvas.width / 2, pad + qrSize + 74);
-      ctx.font = "700 52px system-ui, -apple-system, sans-serif";
-      ctx.fillText(name, canvas.width / 2, pad + qrSize + 140);
+      fitCentered(code, 800, Math.round(qrSize * 0.22), pad + qrSize + Math.round(qrSize * 0.2));
+      fitCentered(name, 700, Math.round(qrSize * 0.16), pad + qrSize + Math.round(qrSize * 0.42));
       if (shelfName) {
         ctx.fillStyle = "#64748b";
-        ctx.font = "600 36px system-ui, -apple-system, sans-serif";
-        ctx.fillText(shelfName, canvas.width / 2, pad + qrSize + 192);
+        fitCentered(
+          shelfName,
+          600,
+          Math.round(qrSize * 0.11),
+          pad + qrSize + Math.round(qrSize * 0.6),
+        );
       }
 
       const pngUrl = canvas.toDataURL("image/png");
@@ -211,7 +225,7 @@ export default function EtikettClient() {
         </button>
       </div>
 
-      <div className="etikett-label rounded-3xl border border-border/80 bg-white p-6 text-center text-slate-900 shadow-sm print:border-0 print:p-0 print:shadow-none">
+      <div className="etikett-label mx-auto w-full max-w-[360px] rounded-3xl border border-border/80 bg-white p-5 text-center text-slate-900 shadow-sm print:border-0 print:p-0 print:shadow-none">
         <div ref={qrRef} className="etikett-qr flex justify-center">
           <QRCodeSVG
             value={code}
@@ -220,16 +234,19 @@ export default function EtikettClient() {
             includeMargin
             bgColor="#ffffff"
             fgColor="#0f172a"
+            className="h-auto w-full max-w-[360px]"
           />
         </div>
-        <p className="etikett-code mt-6 font-mono text-5xl font-extrabold tracking-wide sm:text-6xl">
+        <p className="etikett-code mt-4 break-words font-mono text-[clamp(2.5rem,14vw,4.5rem)] leading-[0.95] font-extrabold tracking-wide">
           {title}
         </p>
-        <p className="etikett-name mt-3 text-3xl font-bold text-slate-700 sm:text-4xl">
+        <p className="etikett-name mt-3 break-words text-[clamp(1.85rem,10vw,3.25rem)] leading-tight font-bold text-slate-700">
           {name}
         </p>
         {shelfName ? (
-          <p className="etikett-shelf mt-2 text-2xl text-slate-500">{shelfName}</p>
+          <p className="etikett-shelf mt-2 break-words text-[clamp(1.35rem,7vw,2.25rem)] leading-tight text-slate-500">
+            {shelfName}
+          </p>
         ) : null}
       </div>
 

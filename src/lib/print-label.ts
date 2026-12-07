@@ -96,41 +96,48 @@ function buildLabelHtml(
       padding-top: 10mm;
     }
     .label {
-      width: 100mm;
+      width: 90mm;
       text-align: center;
     }
     .qr {
       display: flex;
       justify-content: center;
-      margin: 0 0 6mm;
+      margin: 0 0 5mm;
     }
     .qr-img {
-      width: 75mm !important;
-      height: 75mm !important;
-      max-width: 75mm !important;
-      max-height: 75mm !important;
+      width: 70mm !important;
+      height: 70mm !important;
+      max-width: 70mm !important;
+      max-height: 70mm !important;
       image-rendering: crisp-edges;
     }
     .code {
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 42pt;
+      font-size: 48pt;
       font-weight: 800;
-      letter-spacing: 0.04em;
-      margin: 0 0 5mm;
-      word-break: break-all;
-      line-height: 1.15;
+      letter-spacing: 0.03em;
+      margin: 0 0 4mm;
+      word-break: break-word;
+      line-height: 0.95;
+      max-width: 70mm;
+      margin-left: auto;
+      margin-right: auto;
     }
     .name {
-      font-size: 28pt;
+      font-size: 34pt;
       font-weight: 700;
-      margin: 0;
-      line-height: 1.2;
+      margin: 0 auto;
+      line-height: 1.05;
+      max-width: 70mm;
+      word-break: break-word;
     }
     .shelf {
-      font-size: 18pt;
+      font-size: 22pt;
       color: #475569;
-      margin: 4mm 0 0;
+      margin: 3mm auto 0;
       font-weight: 600;
+      max-width: 70mm;
+      word-break: break-word;
     }
     .fallback {
       font-family: ui-monospace, monospace;

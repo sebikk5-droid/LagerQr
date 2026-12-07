@@ -46,13 +46,17 @@ export function QrCodeCard({
         includeMargin
         className="rounded-md"
       />
-      <div className="space-y-2">
-        <p className="font-mono text-4xl font-extrabold tracking-wide sm:text-5xl">
+      <div className="w-full max-w-[220px] space-y-1 sm:max-w-[260px]">
+        <p className="break-words font-mono text-[clamp(1.75rem,11vw,3.25rem)] leading-none font-extrabold tracking-wide">
           {value}
         </p>
-        <p className="text-2xl font-bold text-slate-700 sm:text-3xl">{name}</p>
+        <p className="break-words text-[clamp(1.35rem,8.5vw,2.35rem)] leading-tight font-bold text-slate-700">
+          {name}
+        </p>
         {shelfName ? (
-          <p className="text-xl text-slate-500">{shelfName}</p>
+          <p className="break-words text-[clamp(1.1rem,6.5vw,1.75rem)] leading-tight text-slate-500">
+            {shelfName}
+          </p>
         ) : null}
       </div>
       {showPrint ? (
