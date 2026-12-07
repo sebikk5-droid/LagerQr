@@ -147,4 +147,28 @@
   body:has([data-etikett-page]) .print\:hidden {
     display: none !important;
   }
+
+  body:has([data-etikett-page]) .etikett-qr svg {
+    width: 70mm !important;
+    height: 70mm !important;
+    max-width: 70mm !important;
+    max-height: 70mm !important;
+  }
+
+  body:has([data-etikett-page]) .etikett-code {
+    font-size: 28pt !important;
+    font-weight: 800 !important;
+    margin-top: 5mm !important;
+  }
+
+  body:has([data-etikett-page]) .etikett-name {
+    font-size: 18pt !important;
+    font-weight: 650 !important;
+    margin-top: 3mm !important;
+  }
+
+  body:has([data-etikett-page]) .etikett-shelf {
+    font-size: 14pt !important;
+    margin-top: 2mm !important;
+  }
 }

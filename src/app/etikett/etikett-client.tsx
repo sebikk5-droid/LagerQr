@@ -49,11 +49,12 @@ export default function EtikettClient() {
         img.src = url;
       });
 
-      const pad = 48;
-      const qrSize = Math.max(img.width || 360, 360);
+      const pad = 56;
+      const qrSize = Math.max(img.width || 480, 480);
+      const textBlock = shelfName ? 160 : 130;
       const canvas = document.createElement("canvas");
       canvas.width = qrSize + pad * 2;
-      canvas.height = qrSize + pad * 2 + 120;
+      canvas.height = qrSize + pad * 2 + textBlock;
       const ctx = canvas.getContext("2d");
       if (!ctx) throw new Error("Canvas nicht verfügbar.");
 
@@ -63,14 +64,14 @@ export default function EtikettClient() {
 
       ctx.fillStyle = "#0f172a";
       ctx.textAlign = "center";
-      ctx.font = "700 28px ui-monospace, Menlo, monospace";
-      ctx.fillText(code, canvas.width / 2, pad + qrSize + 40);
-      ctx.font = "500 20px system-ui, -apple-system, sans-serif";
-      ctx.fillText(name, canvas.width / 2, pad + qrSize + 72);
+      ctx.font = "700 44px ui-monospace, Menlo, monospace";
+      ctx.fillText(code, canvas.width / 2, pad + qrSize + 52);
+      ctx.font = "650 32px system-ui, -apple-system, sans-serif";
+      ctx.fillText(name, canvas.width / 2, pad + qrSize + 96);
       if (shelfName) {
         ctx.fillStyle = "#64748b";
-        ctx.font = "400 16px system-ui, -apple-system, sans-serif";
-        ctx.fillText(shelfName, canvas.width / 2, pad + qrSize + 98);
+        ctx.font = "500 24px system-ui, -apple-system, sans-serif";
+        ctx.fillText(shelfName, canvas.width / 2, pad + qrSize + 132);
       }
 
       const pngUrl = canvas.toDataURL("image/png");
@@ -83,24 +84,19 @@ export default function EtikettClient() {
 
   function handlePrint() {
     setMsg(null);
-    // Same-tab print only — never open a new window on the phone.
-    try {
-      window.print();
-      setMsg("Wenn kein Dialog erscheint: „Teilen“ nutzen.");
-    } catch {
-      const svgMarkup = qrRef.current?.querySelector("svg")?.outerHTML;
-      const result = printQrLabel({
-        code,
-        name,
-        shelfName,
-        svgMarkup,
-      });
-      setMsg(
-        result.ok
-          ? "Wenn kein Dialog erscheint: „Teilen“ nutzen."
-          : result.reason || "Drucken nicht möglich — „Teilen“ nutzen.",
-      );
-    }
+    // Print via sized label HTML (QR ~70mm) — raw window.print() was ~1cm.
+    const svgMarkup = qrRef.current?.querySelector("svg")?.outerHTML;
+    const result = printQrLabel({
+      code,
+      name,
+      shelfName,
+      svgMarkup,
+    });
+    setMsg(
+      result.ok
+        ? "Wenn kein Dialog erscheint: „Teilen“ nutzen."
+        : result.reason || "Drucken nicht möglich — „Teilen“ nutzen.",
+    );
   }
 
   async function handleShare() {
@@ -204,23 +200,25 @@ export default function EtikettClient() {
         </button>
       </div>
 
-      <div className="rounded-3xl border border-border/80 bg-white p-6 text-center text-slate-900 shadow-sm print:border-0 print:shadow-none">
-        <div ref={qrRef} className="flex justify-center">
+      <div className="etikett-label rounded-3xl border border-border/80 bg-white p-6 text-center text-slate-900 shadow-sm print:border-0 print:p-0 print:shadow-none">
+        <div ref={qrRef} className="etikett-qr flex justify-center">
           <QRCodeSVG
             value={code}
-            size={220}
+            size={280}
             level="M"
             includeMargin
             bgColor="#ffffff"
             fgColor="#0f172a"
           />
         </div>
-        <p className="mt-4 font-mono text-xl font-semibold tracking-wide">
+        <p className="etikett-code mt-5 font-mono text-3xl font-bold tracking-wide sm:text-4xl">
           {title}
         </p>
-        <p className="mt-1 text-sm text-slate-600">{name}</p>
+        <p className="etikett-name mt-2 text-xl font-semibold text-slate-700 sm:text-2xl">
+          {name}
+        </p>
         {shelfName ? (
-          <p className="mt-1 text-xs text-slate-500">{shelfName}</p>
+          <p className="etikett-shelf mt-2 text-lg text-slate-500">{shelfName}</p>
         ) : null}
       </div>
 

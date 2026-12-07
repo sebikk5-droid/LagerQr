@@ -14,6 +14,20 @@ function escapeHtml(value: string): string {
     .replace(/"/g, "&quot;");
 }
 
+/** Force printable physical size — pixel width/height on SVG prints tiny. */
+function prepareSvgForPrint(svgMarkup: string): string {
+  let svg = svgMarkup.trim();
+  svg = svg.replace(/\s(width|height)="[^"]*"/gi, "");
+  svg = svg.replace(
+    /<svg\b/i,
+    '<svg width="70mm" height="70mm" style="width:70mm;height:70mm;max-width:70mm;max-height:70mm"',
+  );
+  if (!/\sxmlns=/.test(svg)) {
+    svg = svg.replace(/<svg\b/i, '<svg xmlns="http://www.w3.org/2000/svg"');
+  }
+  return svg;
+}
+
 function buildLabelHtml(payload: LabelPayload): string {
   const code = escapeHtml(payload.code.toUpperCase());
   const name = escapeHtml(payload.name);
@@ -21,7 +35,7 @@ function buildLabelHtml(payload: LabelPayload): string {
     ? `<p class="shelf">${escapeHtml(payload.shelfName)}</p>`
     : "";
   const qr = payload.svgMarkup?.trim()
-    ? payload.svgMarkup
+    ? prepareSvgForPrint(payload.svgMarkup)
     : `<div class="fallback">QR: ${code}</div>`;
 
   return `<!DOCTYPE html>
@@ -31,7 +45,7 @@ function buildLabelHtml(payload: LabelPayload): string {
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Etikett ${code}</title>
   <style>
-    @page { margin: 8mm; size: auto; }
+    @page { margin: 10mm; size: auto; }
     * { box-sizing: border-box; }
     html, body {
       margin: 0;
@@ -45,26 +59,42 @@ function buildLabelHtml(payload: LabelPayload): string {
       min-height: 100vh;
     }
     .label {
-      width: min(100%, 90mm);
+      width: 90mm;
       text-align: center;
-      padding: 8mm 6mm;
+      padding: 6mm;
     }
-    .qr { display: flex; justify-content: center; margin-bottom: 4mm; }
-    .qr svg { width: 55mm; height: 55mm; max-width: 100%; }
+    .qr { display: flex; justify-content: center; margin-bottom: 5mm; }
+    .qr svg {
+      width: 70mm !important;
+      height: 70mm !important;
+      max-width: 70mm !important;
+      max-height: 70mm !important;
+    }
     .code {
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 18pt;
-      font-weight: 700;
+      font-size: 28pt;
+      font-weight: 800;
       letter-spacing: 0.04em;
-      margin: 0 0 2mm;
+      margin: 0 0 3mm;
       word-break: break-all;
+      line-height: 1.15;
     }
-    .name { font-size: 12pt; margin: 0; }
-    .shelf { font-size: 10pt; color: #475569; margin: 2mm 0 0; }
+    .name {
+      font-size: 18pt;
+      font-weight: 650;
+      margin: 0;
+      line-height: 1.2;
+    }
+    .shelf {
+      font-size: 14pt;
+      color: #475569;
+      margin: 3mm 0 0;
+      font-weight: 500;
+    }
     .fallback {
       font-family: ui-monospace, monospace;
-      font-size: 14pt;
-      padding: 12mm 4mm;
+      font-size: 18pt;
+      padding: 16mm 4mm;
       border: 1px dashed #94a3b8;
     }
   </style>
@@ -89,19 +119,14 @@ export function printQrLabel(payload: LabelPayload): { ok: boolean; reason?: str
     return { ok: false, reason: "Kein Browser." };
   }
 
-  // Prefer printing the current page when we are already on /etikett.
-  if (window.location.pathname.startsWith("/etikett")) {
-    try {
-      window.print();
-      return { ok: true };
-    } catch {
-      return { ok: false, reason: "Drucken nicht möglich." };
-    }
-  }
+  // On /etikett, still use a sized iframe so QR prints at ~70mm, not ~1cm.
+  const html = buildLabelHtml({
+    ...payload,
+    svgMarkup:
+      payload.svgMarkup ||
+      document.querySelector(".etikett-qr svg")?.outerHTML,
+  });
 
-  const html = buildLabelHtml(payload);
-
-  // Hidden iframe only — never window.open (traps users on mobile).
   try {
     const existing = document.getElementById("lagerqr-print-frame");
     existing?.remove();
@@ -141,8 +166,7 @@ export function printQrLabel(payload: LabelPayload): { ok: boolean; reason?: str
     };
 
     frameWindow.addEventListener("afterprint", cleanup);
-    // Wait for SVG/layout, then print.
-    window.setTimeout(trigger, 200);
+    window.setTimeout(trigger, 250);
     return { ok: true };
   } catch {
     return {
