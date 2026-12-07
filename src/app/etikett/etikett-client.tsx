@@ -8,7 +8,12 @@ import { ArrowLeft, Download, Printer, Share2 } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
-import { printQrLabel } from "@/lib/print-label";
+import {
+  STRIP_HEIGHT_MM,
+  STRIP_QR_MM,
+  STRIP_WIDTH_MM,
+  printQrLabel,
+} from "@/lib/print-label";
 
 export default function EtikettClient() {
   const search = useSearchParams();
@@ -25,11 +30,11 @@ export default function EtikettClient() {
 
   const title = useMemo(() => code || "Etikett", [code]);
 
+  /** High-DPI PNG of the 40×10mm strip (4×1cm) for share / save. */
   async function makePngBlob(): Promise<Blob> {
     const svg = qrRef.current?.querySelector("svg");
     if (!svg) throw new Error("QR nicht gefunden.");
 
-    // Ensure xmlns so browsers can rasterize the SVG.
     if (!svg.getAttribute("xmlns")) {
       svg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
     }
@@ -49,29 +54,48 @@ export default function EtikettClient() {
         img.src = url;
       });
 
-      const pad = 56;
-      const qrSize = Math.max(img.width || 480, 480);
-      const textBlock = shelfName ? 160 : 130;
+      // 40mm × 10mm at ~20 px/mm → 800 × 200
+      const pxPerMm = 20;
+      const w = Math.round(STRIP_WIDTH_MM * pxPerMm);
+      const h = Math.round(STRIP_HEIGHT_MM * pxPerMm);
+      const qrPx = Math.round(STRIP_QR_MM * pxPerMm);
+      const pad = Math.round(0.6 * pxPerMm);
+      const gap = Math.round(1 * pxPerMm);
+
       const canvas = document.createElement("canvas");
-      canvas.width = qrSize + pad * 2;
-      canvas.height = qrSize + pad * 2 + textBlock;
+      canvas.width = w;
+      canvas.height = h;
       const ctx = canvas.getContext("2d");
       if (!ctx) throw new Error("Canvas nicht verfügbar.");
 
       ctx.fillStyle = "#ffffff";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(img, pad, pad, qrSize, qrSize);
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(img, pad, (h - qrPx) / 2, qrPx, qrPx);
 
+      const textX = pad + qrPx + gap;
+      const textMax = w - textX - pad;
       ctx.fillStyle = "#0f172a";
-      ctx.textAlign = "center";
-      ctx.font = "700 44px ui-monospace, Menlo, monospace";
-      ctx.fillText(code, canvas.width / 2, pad + qrSize + 52);
-      ctx.font = "650 32px system-ui, -apple-system, sans-serif";
-      ctx.fillText(name, canvas.width / 2, pad + qrSize + 96);
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+
+      const fitText = (text: string, font: string, y: number) => {
+        ctx.font = font;
+        let out = text;
+        while (out.length > 1 && ctx.measureText(out).width > textMax) {
+          out = `${out.slice(0, -2)}…`;
+        }
+        ctx.fillText(out, textX, y);
+      };
+
+      fitText(code, `800 ${Math.round(h * 0.34)}px ui-monospace, Menlo, monospace`, h * 0.32);
+      fitText(name, `650 ${Math.round(h * 0.26)}px system-ui, sans-serif`, h * 0.62);
       if (shelfName) {
-        ctx.fillStyle = "#64748b";
-        ctx.font = "500 24px system-ui, -apple-system, sans-serif";
-        ctx.fillText(shelfName, canvas.width / 2, pad + qrSize + 132);
+        ctx.fillStyle = "#475569";
+        fitText(
+          shelfName,
+          `500 ${Math.round(h * 0.2)}px system-ui, sans-serif`,
+          h * 0.84,
+        );
       }
 
       const pngUrl = canvas.toDataURL("image/png");
@@ -205,26 +229,50 @@ export default function EtikettClient() {
         </button>
       </div>
 
-      <div className="etikett-label rounded-3xl border border-border/80 bg-white p-6 text-center text-slate-900 shadow-sm print:border-0 print:p-0 print:shadow-none">
-        <div ref={qrRef} className="etikett-qr flex justify-center">
-          <QRCodeSVG
-            value={code}
-            size={280}
-            level="M"
-            includeMargin
-            bgColor="#ffffff"
-            fgColor="#0f172a"
-          />
+      {/* Hidden high-res QR source for print/share rasterization */}
+      <div ref={qrRef} className="etikett-qr pointer-events-none absolute -left-[9999px] opacity-0" aria-hidden>
+        <QRCodeSVG
+          value={code}
+          size={512}
+          level="M"
+          includeMargin
+          bgColor="#ffffff"
+          fgColor="#0f172a"
+        />
+      </div>
+
+      <div className="space-y-2 print:hidden">
+        <p className="text-xs font-medium text-muted-foreground">
+          Vorschau Etikettenstreifen {STRIP_WIDTH_MM}&nbsp;×&nbsp;{STRIP_HEIGHT_MM}&nbsp;mm
+          (4&nbsp;×&nbsp;1&nbsp;cm)
+        </p>
+        <div
+          className="etikett-label flex items-center gap-2 rounded-lg border border-border bg-white px-2 py-1.5 text-slate-900 shadow-sm"
+          style={{ width: "100%", maxWidth: "20rem", aspectRatio: `${STRIP_WIDTH_MM} / ${STRIP_HEIGHT_MM}` }}
+        >
+          <div className="shrink-0" style={{ width: "21%", maxWidth: "2.6rem" }}>
+            <QRCodeSVG
+              value={code}
+              size={96}
+              level="M"
+              includeMargin={false}
+              bgColor="#ffffff"
+              fgColor="#0f172a"
+              className="h-auto w-full"
+            />
+          </div>
+          <div className="min-w-0 flex-1 leading-tight">
+            <p className="truncate font-mono text-sm font-bold tracking-wide">
+              {title}
+            </p>
+            <p className="truncate text-xs font-semibold text-slate-700">
+              {name}
+            </p>
+            {shelfName ? (
+              <p className="truncate text-[10px] text-slate-500">{shelfName}</p>
+            ) : null}
+          </div>
         </div>
-        <p className="etikett-code mt-5 font-mono text-3xl font-bold tracking-wide sm:text-4xl">
-          {title}
-        </p>
-        <p className="etikett-name mt-2 text-xl font-semibold text-slate-700 sm:text-2xl">
-          {name}
-        </p>
-        {shelfName ? (
-          <p className="etikett-shelf mt-2 text-lg text-slate-500">{shelfName}</p>
-        ) : null}
       </div>
 
       <div className="space-y-2 print:hidden">
@@ -235,7 +283,7 @@ export default function EtikettClient() {
           onClick={() => void handlePrint()}
         >
           <Printer data-icon="inline-start" />
-          {busy ? "Vorbereitung…" : "Jetzt drucken"}
+          {busy ? "Vorbereitung…" : "Streifen drucken (4×1 cm)"}
         </Button>
         <Button
           type="button"
@@ -261,9 +309,8 @@ export default function EtikettClient() {
           <p className="text-center text-xs text-muted-foreground">{msg}</p>
         ) : (
           <p className="text-center text-xs text-muted-foreground">
-            Beim Drucken <strong>Papier A4</strong> wählen — nicht die schmale
-            Etikettenrolle (sonst wird alles ~1×4&nbsp;cm). Am iPhone oft besser:{" "}
-            <strong>Teilen</strong>.
+            Format: <strong>40×10&nbsp;mm</strong> — im Druckdialog die
+            Etikettenrolle / 4×1&nbsp;cm wählen.
           </p>
         )}
         {previewUrl ? (
@@ -272,7 +319,7 @@ export default function EtikettClient() {
             <img
               src={previewUrl}
               alt={`Etikett ${code}`}
-              className="mx-auto h-auto w-full max-w-[280px]"
+              className="mx-auto h-auto w-full max-w-[320px]"
             />
           </div>
         ) : null}

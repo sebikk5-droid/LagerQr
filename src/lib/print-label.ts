@@ -6,6 +6,12 @@ type LabelPayload = {
   svgMarkup?: string;
 };
 
+/** Physical label strip: 4cm wide × 1cm tall. */
+export const STRIP_WIDTH_MM = 40;
+export const STRIP_HEIGHT_MM = 10;
+/** QR fills most of the strip height, with a small margin. */
+export const STRIP_QR_MM = 8.5;
+
 function escapeHtml(value: string): string {
   return value
     .replace(/&/g, "&amp;")
@@ -16,7 +22,7 @@ function escapeHtml(value: string): string {
 
 async function svgMarkupToPngDataUrl(
   svgMarkup: string,
-  pixelSize = 1400,
+  pixelSize = 512,
 ): Promise<string | null> {
   try {
     let svg = svgMarkup.trim();
@@ -57,22 +63,21 @@ async function svgMarkupToPngDataUrl(
 }
 
 /**
- * A4 sheet with a large QR (~80mm). Tiny label-roll paper sizes scale
- * everything down to ~1×4cm — we explicitly request A4.
+ * Compact strip label 40×10mm (4×1cm): QR left, text right.
  */
-function buildLabelHtml(
+function buildStripLabelHtml(
   payload: LabelPayload,
   qrImageDataUrl: string | null,
 ): string {
   const code = escapeHtml(payload.code.toUpperCase());
   const name = escapeHtml(payload.name);
   const shelf = payload.shelfName
-    ? `<p class="shelf">${escapeHtml(payload.shelfName)}</p>`
+    ? `<span class="shelf">${escapeHtml(payload.shelfName)}</span>`
     : "";
 
   const qr = qrImageDataUrl
-    ? `<img class="qr-img" src="${qrImageDataUrl}" alt="QR ${code}" />`
-    : `<div class="fallback">QR: ${code}</div>`;
+    ? `<img class="qr-img" src="${qrImageDataUrl}" alt="QR" />`
+    : `<div class="fallback">QR</div>`;
 
   return `<!DOCTYPE html>
 <html lang="de">
@@ -81,98 +86,121 @@ function buildLabelHtml(
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Etikett ${code}</title>
   <style>
-    /* Force A4 — label printers with 12×40mm tape shrink content to ~1×4cm. */
     @page {
-      size: A4 portrait;
-      margin: 18mm;
-    }
-    * { box-sizing: border-box; }
-    html, body {
+      size: ${STRIP_WIDTH_MM}mm ${STRIP_HEIGHT_MM}mm;
       margin: 0;
-      padding: 0;
-      width: 210mm;
-      min-height: 297mm;
-      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
-      color: #0f172a;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: ${STRIP_WIDTH_MM}mm;
+      height: ${STRIP_HEIGHT_MM}mm;
+      overflow: hidden;
       background: #fff;
+      color: #000;
+      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
     }
-    body {
+    .strip {
+      width: ${STRIP_WIDTH_MM}mm;
+      height: ${STRIP_HEIGHT_MM}mm;
       display: flex;
-      align-items: flex-start;
-      justify-content: center;
-      padding-top: 20mm;
-    }
-    .label {
-      width: 120mm;
-      text-align: center;
-    }
-    .hint {
-      font-size: 9pt;
-      color: #64748b;
-      margin: 0 0 8mm;
+      flex-direction: row;
+      align-items: center;
+      gap: 1mm;
+      padding: 0.6mm 0.8mm;
     }
     .qr {
+      flex: 0 0 ${STRIP_QR_MM}mm;
+      width: ${STRIP_QR_MM}mm;
+      height: ${STRIP_QR_MM}mm;
       display: flex;
+      align-items: center;
       justify-content: center;
-      margin: 0 0 8mm;
     }
     .qr-img {
-      width: 80mm;
-      height: 80mm;
-      max-width: 80mm;
-      max-height: 80mm;
+      width: ${STRIP_QR_MM}mm !important;
+      height: ${STRIP_QR_MM}mm !important;
+      max-width: ${STRIP_QR_MM}mm !important;
+      max-height: ${STRIP_QR_MM}mm !important;
+      display: block;
       image-rendering: pixelated;
+    }
+    .text {
+      flex: 1 1 auto;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 0.2mm;
+      overflow: hidden;
+      line-height: 1.05;
     }
     .code {
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 36pt;
+      font-size: 5.2pt;
       font-weight: 800;
-      letter-spacing: 0.04em;
-      margin: 0 0 4mm;
-      word-break: break-all;
-      line-height: 1.1;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .name {
-      font-size: 22pt;
-      font-weight: 700;
-      margin: 0;
-      line-height: 1.2;
+      font-size: 4pt;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .shelf {
-      font-size: 16pt;
-      color: #475569;
-      margin: 4mm 0 0;
-      font-weight: 500;
+      font-size: 3.2pt;
+      color: #333;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .fallback {
-      font-family: ui-monospace, monospace;
-      font-size: 22pt;
-      padding: 20mm 4mm;
-      border: 1px dashed #94a3b8;
+      font-size: 4pt;
+      border: 0.2mm solid #999;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
     @media screen {
       html, body {
         width: 100%;
-        min-height: 100%;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #e2e8f0;
+      }
+      .strip {
+        background: #fff;
+        box-shadow: 0 2px 12px rgb(0 0 0 / 15%);
+        /* Preview scale so the 1×4cm strip is visible on screen */
+        transform: scale(4);
+        transform-origin: center center;
       }
     }
   </style>
 </head>
 <body>
-  <div class="label">
-    <p class="hint">Papier im Dialog: <strong>A4</strong> (nicht Etikettenrolle 12×40&nbsp;mm)</p>
+  <div class="strip">
     <div class="qr">${qr}</div>
-    <p class="code">${code}</p>
-    <p class="name">${name}</p>
-    ${shelf}
+    <div class="text">
+      <div class="code">${code}</div>
+      <div class="name">${name}</div>
+      ${shelf}
+    </div>
   </div>
 </body>
 </html>`;
 }
 
 /**
- * Print a large A4 QR label. Uses a full-page iframe (never 1×1px —
- * that printed at ~1cm) and an 80mm PNG.
+ * Print a 40×10mm (4×1cm) strip label. Full-page iframe sized to the strip
+ * so phones/label printers do not scale an A4 sheet down.
  */
 export async function printQrLabel(
   payload: LabelPayload,
@@ -187,8 +215,8 @@ export async function printQrLabel(
     document.querySelector("[data-print-label] svg")?.outerHTML ||
     "";
 
-  const png = svgMarkup ? await svgMarkupToPngDataUrl(svgMarkup, 1400) : null;
-  const html = buildLabelHtml(payload, png);
+  const png = svgMarkup ? await svgMarkupToPngDataUrl(svgMarkup, 512) : null;
+  const html = buildStripLabelHtml(payload, png);
 
   try {
     document.getElementById("lagerqr-print-frame")?.remove();
@@ -196,18 +224,19 @@ export async function printQrLabel(
     const iframe = document.createElement("iframe");
     iframe.id = "lagerqr-print-frame";
     iframe.setAttribute("title", "Etikett drucken");
+    // Size the frame to the strip aspect so print engines keep 40×10mm.
     iframe.style.cssText = [
       "position:fixed",
-      "inset:0",
-      "width:100vw",
-      "height:100vh",
-      "min-width:210mm",
-      "min-height:297mm",
+      "left:0",
+      "top:0",
+      `width:${STRIP_WIDTH_MM}mm`,
+      `height:${STRIP_HEIGHT_MM}mm`,
       "border:0",
       "margin:0",
       "padding:0",
       "background:#fff",
       "z-index:2147483647",
+      "overflow:hidden",
     ].join(";");
     document.body.appendChild(iframe);
 
@@ -229,16 +258,16 @@ export async function printQrLabel(
     await new Promise<void>((resolve) => {
       const img = frameDoc.querySelector("img");
       if (!img) {
-        window.setTimeout(resolve, 150);
+        window.setTimeout(resolve, 120);
         return;
       }
       if (img.complete) {
-        window.setTimeout(resolve, 80);
+        window.setTimeout(resolve, 60);
         return;
       }
       img.onload = () => resolve();
       img.onerror = () => resolve();
-      window.setTimeout(resolve, 1000);
+      window.setTimeout(resolve, 800);
     });
 
     frameWindow.addEventListener("afterprint", cleanup);
