@@ -46,13 +46,13 @@ export function QrCodeCard({
         includeMargin
         className="rounded-md"
       />
-      <div className="space-y-1">
-        <p className="font-mono text-2xl font-bold tracking-wide sm:text-3xl">
+      <div className="space-y-1.5">
+        <p className="font-mono text-3xl font-extrabold tracking-wide sm:text-4xl">
           {value}
         </p>
-        <p className="text-lg font-medium text-slate-700 sm:text-xl">{name}</p>
+        <p className="text-xl font-semibold text-slate-700 sm:text-2xl">{name}</p>
         {shelfName ? (
-          <p className="text-base text-slate-500">{shelfName}</p>
+          <p className="text-lg text-slate-500">{shelfName}</p>
         ) : null}
       </div>
       {showPrint ? (
